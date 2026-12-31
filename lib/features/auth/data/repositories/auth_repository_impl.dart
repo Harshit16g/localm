@@ -12,37 +12,41 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<AuthResponse> signInWithGoogle() async {
-    // ... (rest of the method is unchanged)
+    final clientId = _googleWebClientId?.trim();
+    if (clientId == null || clientId.isEmpty) {
+      throw Exception('Google Sign-In is not configured for this build. Use Email or Guest Mode.');
+    }
     try {
-      if (_googleWebClientId == null) throw 'GOOGLE_WEB_CLIENT_ID is not set.';
-      final googleSignIn = GoogleSignIn(serverClientId: _googleWebClientId);
+      final googleSignIn = GoogleSignIn(serverClientId: clientId);
       final googleUser = await googleSignIn.signIn();
-      final googleAuth = await googleUser!.authentication;
+      if (googleUser == null) {
+        throw Exception('Google Sign-In cancelled.');
+      }
+      final googleAuth = await googleUser.authentication;
       final accessToken = googleAuth.accessToken;
       final idToken = googleAuth.idToken;
-      if (idToken == null) throw 'Google Sign-In failed: No idToken.';
+      if (idToken == null) throw Exception('Google Sign-In failed: missing ID token.');
       return await _supabaseClient.auth.signInWithIdToken(
         provider: OAuthProvider.google,
         idToken: idToken,
         accessToken: accessToken,
       );
-    } catch (e) {
-      throw Exception('An unexpected error occurred: $e');
+    } on AuthException catch (e) {
+      throw Exception(e.message);
     }
   }
 
   @override
   Future<AuthResponse> signUp({required String email, required String password}) async {
-    // ... (rest of the method is unchanged)
+    final redirectUri = _appRedirectUri?.trim();
     try {
-      if (_appRedirectUri == null) throw 'APP_REDIRECT_URI is not set.';
       return await _supabaseClient.auth.signUp(
         email: email,
         password: password,
-        emailRedirectTo: _appRedirectUri,
+        emailRedirectTo: (redirectUri != null && redirectUri.isNotEmpty) ? redirectUri : null,
       );
-    } catch (e) {
-      throw Exception('An unexpected error occurred: $e');
+    } on AuthException catch (e) {
+      throw Exception(e.message);
     }
   }
 
@@ -54,21 +58,18 @@ class AuthRepositoryImpl implements AuthRepository {
         password: password,
       );
     } on AuthException catch (e) {
-      throw Exception('Failed to sign in: ${e.message}');
-    } catch (e) {
-      throw Exception('An unexpected error occurred: $e');
+      throw Exception(e.message);
     }
   }
 
   @override
   Future<void> signOut() async {
-    // ... (rest of the method is unchanged)
     try {
       final googleSignIn = GoogleSignIn();
       await googleSignIn.signOut();
-      await _supabaseClient.auth.signOut();
-    } catch (e) {
-      throw Exception('An unexpected error occurred: $e');
+    } catch (_) {
+      // Ignore Google Sign-In sign-out failures when not signed in via Google.
     }
+    await _supabaseClient.auth.signOut();
   }
 }

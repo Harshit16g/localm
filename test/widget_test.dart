@@ -5,14 +5,37 @@ import 'package:provider/provider.dart';
 import 'package:localm/core/config/ai_gateway_config.dart';
 import 'package:localm/core/services/cactus_service.dart';
 import 'package:localm/core/services/connectivity_service.dart';
+import 'package:localm/core/services/guest_mode_service.dart';
 import 'package:localm/core/services/local_llm_service.dart';
 import 'package:localm/core/services/vercel_gateway_client.dart';
 import 'package:localm/core/theme/data/theme_data.dart';
 import 'package:localm/features/ai/presentation/screens/ai_hub_screen.dart';
+import 'package:localm/features/auth/domain/repositories/auth_repository.dart';
+import 'package:localm/features/auth/presentation/bloc/auth_bloc.dart';
+import 'package:localm/features/auth/presentation/bloc/events/auth_event.dart';
+import 'package:localm/features/auth/presentation/bloc/states/auth_state.dart';
+import 'package:localm/features/auth/presentation/screens/auth_screen.dart';
 import 'package:localm/features/rooms/domain/entities/room_message.dart';
 import 'package:localm/features/rooms/presentation/widgets/proposal_card.dart';
 import 'package:localm/shared/widgets/app_components.dart';
 import 'package:localm/shared/widgets/auth_button.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthResponse;
+
+class _FakeAuthRepository implements AuthRepository {
+  @override
+  Future<AuthResponse> signInWithEmail({required String email, required String password}) async =>
+      AuthResponse();
+
+  @override
+  Future<AuthResponse> signInWithGoogle() async => AuthResponse();
+
+  @override
+  Future<void> signOut() async {}
+
+  @override
+  Future<AuthResponse> signUp({required String email, required String password}) async =>
+      AuthResponse();
+}
 
 void main() {
   testWidgets('AiHubScreen renders all 6 LocaLLM modules with vector icons and status pill',
@@ -145,5 +168,59 @@ void main() {
 
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('AuthScreen fits compact 375x812 width and enables Guest Mode',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(375, 812);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final guestMode = GuestModeService();
+    addTearDown(guestMode.dispose);
+    final authBloc = AuthBloc(_FakeAuthRepository());
+    addTearDown(authBloc.close);
+
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider<GuestModeService>.value(value: guestMode),
+          BlocProvider<AuthBloc>.value(value: authBloc),
+        ],
+        child: MaterialApp(
+          theme: AppThemeData.darkTheme,
+          home: const AuthScreen(),
+        ),
+      ),
+    );
+
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(guestMode.isGuest, isFalse);
+    expect(find.text('Continue as Guest (Local AI)'), findsOneWidget);
+    expect(find.text('Offline Ready'), findsOneWidget);
+    expect(find.text('Cactus Edge'), findsOneWidget);
+
+    await tester.tap(find.text('Continue as Guest (Local AI)'));
+    await tester.pump();
+    expect(guestMode.isGuest, isTrue);
+  });
+
+  test('AuthState copyWith clears errorMessage and signInType when requested', () {
+    const initial = AuthState(
+      isLoading: true,
+      errorMessage: 'Bad credentials',
+      signInType: AuthSignInType.email,
+    );
+    final cleared = initial.copyWith(
+      isLoading: false,
+      clearError: true,
+      clearSignInType: true,
+    );
+    expect(cleared.isLoading, isFalse);
+    expect(cleared.errorMessage, isNull);
+    expect(cleared.signInType, isNull);
+    expect(cleared.authSucceeded, isFalse);
   });
 }

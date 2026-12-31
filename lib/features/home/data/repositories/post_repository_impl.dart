@@ -19,9 +19,13 @@ class PostRepositoryImpl implements PostRepository {
 
   @override
   Future<void> createPost(String content, {String? roomId, Map<String, dynamic>? metadata}) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) {
+      throw StateError('Sign in to publish posts.');
+    }
     await _client.from('posts').insert({
       'room_id': roomId,
-      'author_id': _client.auth.currentUser!.id,
+      'author_id': userId,
       'content': content,
       'metadata': metadata,
     });

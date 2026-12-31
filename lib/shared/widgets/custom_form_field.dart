@@ -14,6 +14,7 @@ class CustomFormField extends StatelessWidget {
   final bool enabled;
   final TextInputAction? textInputAction;
   final Iterable<String>? autofillHints;
+  final ValueChanged<String>? onFieldSubmitted;
   final String? Function(String?)? validator;
 
   const CustomFormField({
@@ -30,6 +31,7 @@ class CustomFormField extends StatelessWidget {
     this.enabled = true,
     this.textInputAction,
     this.autofillHints,
+    this.onFieldSubmitted,
     this.validator,
   });
 
@@ -42,6 +44,7 @@ class CustomFormField extends StatelessWidget {
       keyboardType: keyboardType,
       textInputAction: textInputAction,
       autofillHints: autofillHints,
+      onFieldSubmitted: onFieldSubmitted,
       maxLines: obscureText ? 1 : maxLines,
       enabled: enabled,
       validator: validator,

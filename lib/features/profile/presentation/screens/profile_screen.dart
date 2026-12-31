@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../../../core/services/guest_mode_service.dart';
 import '../../../../core/services/ideas_service.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../shared/widgets/app_components.dart';
@@ -39,6 +40,117 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final userId = Supabase.instance.client.auth.currentUser?.id;
+    if (userId == null) {
+      return Scaffold(
+        backgroundColor: AppColors.bgCanvas,
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: AppSizes.maxContentWidth),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Profile',
+                          style: TextStyle(
+                            fontFamily: 'Outfit',
+                            fontSize: 26,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Edge & Gateway Settings',
+                          icon: const Icon(Icons.tune_rounded, color: AppColors.emerald),
+                          onPressed: () => AiSettingsSheet.show(context),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.xl),
+                    const Center(
+                      child: AppModuleIconBadge(
+                        icon: Icons.offline_bolt_rounded,
+                        color: AppColors.emerald,
+                        size: 76,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    const Text(
+                      'Guest Mode',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: 'Outfit',
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    const Center(
+                      child: AppStatusPill(
+                        label: 'Local AI & SQLite Active',
+                        color: AppColors.emerald,
+                        icon: Icons.check_circle_outline_rounded,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    const Text(
+                      'Use all 6 AI modules, offline SQLite tools, and Cactus/GGUF models without signing in.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 13.5,
+                        color: AppColors.textMuted,
+                        height: 1.4,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.xl),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _buildStatCard(
+                            'AI Modules',
+                            '${AppModuleMeta.all.length}',
+                            AppColors.emerald,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.md),
+                        Expanded(
+                          child: _buildStatCard(
+                            'Saved Ideas',
+                            '${_savedIdeas.length}',
+                            AppColors.amber,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.xl),
+                    FilledButton.icon(
+                      onPressed: () => AiSettingsSheet.show(context),
+                      icon: const Icon(Icons.tune_rounded),
+                      label: const Text('Edge Models & Vercel Gateway'),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    OutlinedButton.icon(
+                      onPressed: () => context.read<GuestModeService>().disableGuestMode(),
+                      icon: const Icon(Icons.login_rounded),
+                      label: const Text('Sign In / Create Account'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.bgCanvas,
       body: SafeArea(

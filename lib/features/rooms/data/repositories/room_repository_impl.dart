@@ -28,12 +28,23 @@ class RoomRepositoryImpl implements RoomRepository {
         _localLlmService = localLlmService ?? LocalLlmService(),
         _connectivityService = connectivityService ?? ConnectivityService();
 
+  String _requireUserId() {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) {
+      throw StateError('Sign in to use collaborative rooms.');
+    }
+    return userId;
+  }
+
   @override
   Future<List<Room>> getMyRooms() async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) return const [];
+
     final response = await _client
         .from('room_members')
         .select('rooms(*)')
-        .eq('profile_id', _client.auth.currentUser!.id);
+        .eq('profile_id', userId);
 
     return (response as List).map((data) {
       final roomData = data['rooms'];
@@ -47,13 +58,14 @@ class RoomRepositoryImpl implements RoomRepository {
     required RoomType type,
     bool isPublic = false,
   }) async {
+    final userId = _requireUserId();
     final response = await _client
         .from('rooms')
         .insert({
           'name': name,
           'type': type.name,
           'is_public': isPublic,
-          'owner_id': _client.auth.currentUser!.id,
+          'owner_id': userId,
         })
         .select()
         .single();
@@ -62,7 +74,7 @@ class RoomRepositoryImpl implements RoomRepository {
 
     await _client.from('room_members').insert({
       'room_id': room.id,
-      'profile_id': _client.auth.currentUser!.id,
+      'profile_id': userId,
       'role': 'owner',
     });
 
@@ -71,9 +83,10 @@ class RoomRepositoryImpl implements RoomRepository {
 
   @override
   Future<void> joinRoom(String roomId) async {
+    final userId = _requireUserId();
     await _client.from('room_members').insert({
       'room_id': roomId,
-      'profile_id': _client.auth.currentUser!.id,
+      'profile_id': userId,
       'role': 'member',
     });
   }
@@ -97,9 +110,10 @@ class RoomRepositoryImpl implements RoomRepository {
 
   @override
   Future<void> sendMessage(String roomId, String content, {bool isProposal = false}) async {
+    final userId = _requireUserId();
     await _client.from('room_messages').insert({
       'room_id': roomId,
-      'sender_id': _client.auth.currentUser!.id,
+      'sender_id': userId,
       'content': content,
       'is_proposal': isProposal,
       'proposal_status': isProposal ? ProposalStatus.pending.name : null,
@@ -108,11 +122,12 @@ class RoomRepositoryImpl implements RoomRepository {
 
   @override
   Future<void> approveProposal(String messageId, String roomId) async {
+    final userId = _requireUserId();
     final message = await _client.from('room_messages').select().eq('id', messageId).single();
 
     await _client.from('room_messages').update({
       'proposal_status': ProposalStatus.approved.name,
-      'approved_by': _client.auth.currentUser!.id,
+      'approved_by': userId,
     }).eq('id', messageId);
 
     await _client.from('posts').insert({
@@ -147,7 +162,7 @@ class RoomRepositoryImpl implements RoomRepository {
 
   @override
   Future<Room> createPrivateChat(String targetUserId, String targetUserName) async {
-    final myId = _client.auth.currentUser!.id;
+    final myId = _requireUserId();
 
     final myMemberships = await _client
         .from('room_members')
