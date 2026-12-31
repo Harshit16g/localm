@@ -599,6 +599,9 @@ class LocalDatabase {
 
   /// Flushes pending offline SQLite mutations to Supabase when connectivity returns.
   Future<int> syncPendingToSupabase(SupabaseClient client) async {
+    final userId = client.auth.currentUser?.id;
+    if (userId == null) return 0;
+
     final db = await database;
     int synced = 0;
 
@@ -610,6 +613,7 @@ class LocalDatabase {
     for (final row in pendingTx) {
       try {
         await client.from('localbook_transactions').insert({
+          'user_id': userId,
           'amount': row['amount'],
           'type': row['type'],
           'category': row['category'],
@@ -635,6 +639,7 @@ class LocalDatabase {
     for (final row in pendingSales) {
       try {
         await client.from('salesbuddy_sales').insert({
+          'user_id': userId,
           'item_name': row['item_name'],
           'quantity_sold': row['quantity_sold'],
           'total_amount': row['total_amount'],

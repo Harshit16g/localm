@@ -138,9 +138,11 @@ class AiTools {
 
     if (!preferOffline) {
       try {
+        final userId = _client.auth.currentUser?.id;
         final response = await _client
             .from('localbook_transactions')
             .insert({
+              if (userId != null) 'user_id': userId,
               'amount': amount,
               'type': type,
               'category': category,
@@ -353,9 +355,11 @@ class AiTools {
         }
 
         final totalAmount = quantity * unitPrice;
+        final userId = _client.auth.currentUser?.id;
         final saleResp = await _client
             .from('salesbuddy_sales')
             .insert({
+              if (userId != null) 'user_id': userId,
               'item_name': matchedName,
               'quantity_sold': quantity,
               'total_amount': totalAmount,
@@ -454,9 +458,11 @@ class AiTools {
           );
           return jsonEncode({'success': true, 'data': updated});
         } else {
+          final userId = _client.auth.currentUser?.id;
           final inserted = await _client
               .from('salesbuddy_inventory')
               .insert({
+                if (userId != null) 'user_id': userId,
                 'item_name': itemName,
                 'stock_quantity': quantity,
                 'price_per_unit': price > 0 ? price : 500.0,

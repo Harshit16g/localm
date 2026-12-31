@@ -282,7 +282,9 @@ class _AiAssistantDetailScreenState extends State<AiAssistantDetailScreen> with 
                         setState(() => _isDbLoading = true);
 
                         try {
+                          final userId = _client.auth.currentUser?.id;
                           await _client.from('localbook_transactions').insert({
+                            if (userId != null) 'user_id': userId,
                             'amount': amt,
                             'type': selectedType,
                             'category': cat,
@@ -449,7 +451,9 @@ class _AiAssistantDetailScreenState extends State<AiAssistantDetailScreen> with 
                     setState(() => _isDbLoading = true);
 
                     try {
+                      final userId = _client.auth.currentUser?.id;
                       await _client.from('salesbuddy_inventory').insert({
+                        if (userId != null) 'user_id': userId,
                         'item_name': name,
                         'stock_quantity': stock,
                         'price_per_unit': price,

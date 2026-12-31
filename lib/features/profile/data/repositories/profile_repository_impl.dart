@@ -54,15 +54,15 @@ class ProfileRepositoryImpl implements ProfileRepository {
   Future<String?> uploadAvatar(String userId, String filePath) async {
     try {
       final file = File(filePath);
-      final fileName = '$userId-${DateTime.now().millisecondsSinceEpoch}.jpg';
-      
-      await _supabaseClient.storage
-          .from('avatars')
-          .upload(fileName, file);
+      final fileName = '$userId/avatar_${DateTime.now().millisecondsSinceEpoch}.jpg';
 
-      final publicUrl = _supabaseClient.storage
-          .from('avatars')
-          .getPublicUrl(fileName);
+      await _supabaseClient.storage.from('avatars').upload(
+            fileName,
+            file,
+            fileOptions: const FileOptions(upsert: true, contentType: 'image/jpeg'),
+          );
+
+      final publicUrl = _supabaseClient.storage.from('avatars').getPublicUrl(fileName);
 
       return publicUrl;
     } catch (e) {
