@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand color for the adaptive icon background -->
+    <color name="ic_launcher_background">#0A0A0C</color>
+    <!-- Brand color for the native splash screen background -->
+    <color name="splash_bg">#0A0A0C</color>
+</resources>

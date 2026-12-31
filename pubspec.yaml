@@ -1,0 +1,57 @@
+name: localm
+description: "LocaLLM — Offline-first edge AI assistant for farmers, local commerce, and rural communities."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.10.7 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.6
+  supabase_flutter: ^2.5.3
+  flutter_dotenv: ^5.1.0
+  google_sign_in: ^6.2.1
+  flutter_bloc: ^8.1.3
+  bloc: ^8.1.4
+  local_auth: ^2.1.7
+  local_auth_android: ^1.0.36
+  shared_preferences: ^2.2.2
+  video_player: ^2.8.2
+  flutter_secure_storage: ^9.0.0
+  equatable: ^2.0.7
+  http: ^1.2.0
+  flutter_markdown: ^0.7.1
+  llamadart: ^0.38.0
+  sqflite: ^2.4.2
+  path: ^1.9.0
+  path_provider: ^2.1.5
+  connectivity_plus: ^7.0.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^3.0.0
+  flutter_launcher_icons: ^0.13.1
+  flutter_native_splash: ^2.4.0
+
+flutter_launcher_icons:
+  android: "launcher_icon"
+  ios: false
+  image_path: "assets/images/static-splash.png"
+  min_sdk_android: 24
+
+flutter_native_splash:
+  color: "#0A0A0C"
+  image: assets/images/static-splash.png
+  android: true
+  ios: false
+  web: false
+
+flutter:
+  uses-material-design: true
+  assets:
+    - .env
+    - assets/animations/
+    - assets/images/
