@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/theme/app_tokens.dart';
 
 class PrimaryButton extends StatelessWidget {
   final VoidCallback? onPressed;
@@ -17,18 +18,30 @@ class PrimaryButton extends StatelessWidget {
     return ElevatedButton(
       onPressed: isLoading ? null : onPressed,
       style: ElevatedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(vertical: 14.0),
+        backgroundColor: AppColors.emerald,
+        foregroundColor: const Color(0xFF042F2E),
+        minimumSize: const Size.fromHeight(AppSizes.touchTarget),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12.0),
+          borderRadius: BorderRadius.circular(AppRadius.md),
         ),
       ),
       child: isLoading
           ? const SizedBox(
-              height: 24,
-              width: 24,
-              child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+              height: 20,
+              width: 20,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.2,
+                valueColor: AlwaysStoppedAnimation<Color>(Color(0xFF042F2E)),
+              ),
             )
-          : Text(text),
+          : Text(
+              text,
+              style: const TextStyle(
+                fontFamily: 'Outfit',
+                fontSize: 15.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
     );
   }
 }

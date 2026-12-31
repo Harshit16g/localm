@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/theme/app_tokens.dart';
+import '../../../../shared/widgets/app_components.dart';
 import '../bloc/rooms_bloc.dart';
 import '../bloc/states/rooms_state.dart';
 import '../bloc/events/rooms_event.dart';
 import '../../domain/entities/room.dart';
 import '../../domain/repositories/room_repository.dart';
-
 import 'room_chat_screen.dart';
 import '../bloc/room_chat_bloc.dart';
 
@@ -15,120 +16,143 @@ class RoomsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0F0F11),
+      backgroundColor: AppColors.bgCanvas,
       appBar: AppBar(
-        title: const Text('Discussions', style: TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.bold)),
-        backgroundColor: Colors.transparent,
-        elevation: 0,
+        backgroundColor: AppColors.bgCanvas,
+        title: const Text(
+          'Rooms',
+          style: TextStyle(
+            fontFamily: 'Outfit',
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+          ),
+        ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.add_circle_outline, color: Colors.amber),
+            tooltip: 'New room',
+            icon: const Icon(Icons.add_circle_outline_rounded, color: AppColors.emerald),
             onPressed: () => _showCreateRoomDialog(context),
           ),
         ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(1),
+          child: Container(height: 1, color: AppColors.borderSubtle),
+        ),
       ),
       body: BlocBuilder<RoomsBloc, RoomsState>(
         builder: (context, state) {
           if (state is RoomsLoading) {
-            return const Center(child: CircularProgressIndicator(color: Colors.amber));
+            return const Center(
+              child: CircularProgressIndicator(color: AppColors.emerald),
+            );
           } else if (state is RoomsLoaded) {
             if (state.rooms.isEmpty) {
-              return _buildEmptyState(context);
+              return AppEmptyState(
+                icon: Icons.chat_bubble_outline_rounded,
+                title: 'No rooms yet',
+                subtitle: 'Start a personal chat, AI brainstorm room, or public thread.',
+                actionLabel: 'New Room',
+                onAction: () => _showCreateRoomDialog(context),
+              );
             }
-            return ListView.builder(
-              padding: const EdgeInsets.all(16),
+            return ListView.separated(
+              padding: const EdgeInsets.all(AppSpacing.lg),
               itemCount: state.rooms.length,
-              itemBuilder: (context, index) {
-                final room = state.rooms[index];
-                return _buildRoomTile(context, room);
-              },
+              separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.md),
+              itemBuilder: (context, index) => _buildRoomTile(context, state.rooms[index]),
             );
           } else if (state is RoomsError) {
-            return Center(child: Text('Error: ${state.message}', style: const TextStyle(color: Colors.red)));
+            return AppEmptyState(
+              icon: Icons.error_outline_rounded,
+              title: 'Could not load rooms',
+              subtitle: state.message,
+              actionLabel: 'Retry',
+              onAction: () => context.read<RoomsBloc>().add(LoadMyRooms()),
+            );
           }
-          return const Center(child: Text('No discussions yet', style: TextStyle(color: Colors.white38)));
+          return AppEmptyState(
+            icon: Icons.chat_bubble_outline_rounded,
+            title: 'No rooms yet',
+            actionLabel: 'New Room',
+            onAction: () => _showCreateRoomDialog(context),
+          );
         },
       ),
     );
   }
 
-  Widget _buildEmptyState(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.chat_bubble_outline, size: 64, color: Colors.white.withOpacity(0.1)),
-          const SizedBox(height: 16),
-          const Text('No discussions yet', style: TextStyle(color: Colors.white38, fontSize: 16)),
-          const SizedBox(height: 24),
-          ElevatedButton(
-            onPressed: () => _showCreateRoomDialog(context),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.amber[800]),
-            child: const Text('Start New Chat'),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildRoomTile(BuildContext context, Room room) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.03),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withOpacity(0.05)),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(16),
-        clipBehavior: Clip.antiAlias,
-        child: ListTile(
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          leading: CircleAvatar(
-            backgroundColor: _getRoomColor(room.type),
-            child: Icon(_getRoomIcon(room.type), color: Colors.white, size: 20),
-          ),
-          title: Text(
-            room.name ?? 'Untitled Room',
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-          ),
-          subtitle: Text(
-            room.type.name.toUpperCase(),
-            style: TextStyle(color: Colors.white.withOpacity(0.4), fontSize: 12),
-          ),
-          trailing: const Icon(Icons.chevron_right, color: Colors.white24),
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (routeContext) => BlocProvider(
-                  create: (blocContext) => RoomChatBloc(
-                    RepositoryProvider.of<RoomRepository>(context),
-                  ),
-                  child: RoomChatScreen(room: room),
-                ),
+    final accent = _getRoomColor(room.type);
+    final label = switch (room.type) {
+      RoomType.private => 'Private',
+      RoomType.ai => 'AI Room',
+      RoomType.thread => 'Public Thread',
+    };
+
+    return AppSurfaceCard(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => BlocProvider(
+              create: (_) => RoomChatBloc(
+                RepositoryProvider.of<RoomRepository>(context),
               ),
-            );
-          },
-        ),
+              child: RoomChatScreen(room: room),
+            ),
+          ),
+        );
+      },
+      child: Row(
+        children: [
+          AppModuleIconBadge(icon: _getRoomIcon(room.type), color: accent, size: 44),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  room.name ?? 'Untitled Room',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontFamily: 'Outfit',
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                AppStatusPill(label: label, color: accent),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right_rounded, color: AppColors.textMuted),
+        ],
       ),
     );
   }
 
   IconData _getRoomIcon(RoomType type) {
     switch (type) {
-      case RoomType.private: return Icons.person_outline;
-      case RoomType.ai: return Icons.auto_awesome;
-      case RoomType.thread: return Icons.groups_outlined;
+      case RoomType.private:
+        return Icons.person_outline_rounded;
+      case RoomType.ai:
+        return Icons.auto_awesome_rounded;
+      case RoomType.thread:
+        return Icons.groups_rounded;
     }
   }
 
   Color _getRoomColor(RoomType type) {
     switch (type) {
-      case RoomType.private: return Colors.blueGrey;
-      case RoomType.ai: return Colors.amber[800]!;
-      case RoomType.thread: return Colors.teal;
+      case RoomType.private:
+        return AppColors.info;
+      case RoomType.ai:
+        return AppColors.amber;
+      case RoomType.thread:
+        return AppColors.emerald;
     }
   }
 
@@ -136,41 +160,51 @@ class RoomsScreen extends StatelessWidget {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF1C1C1E),
-        title: const Text('New Discussion', style: TextStyle(color: Colors.white)),
+        title: const Text(
+          'Create Room',
+          style: TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.w700, color: AppColors.textPrimary),
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             _buildCreateOption(
-              context,
-              'Personal Chat',
-              'Chat with another human',
-              Icons.person_outline,
-              () {
+              title: 'Personal Chat',
+              subtitle: 'Private 1-on-1 message room',
+              icon: Icons.person_outline_rounded,
+              color: AppColors.info,
+              onTap: () {
                 Navigator.pop(dialogContext);
                 context.read<RoomsBloc>().add(const CreateRoomRequested(type: RoomType.private));
               },
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             _buildCreateOption(
-              context,
-              'AI Collaboration',
-              'Brainstorm with LocaLLM AI',
-              Icons.auto_awesome,
-              () {
+              title: 'AI Collaboration',
+              subtitle: 'Brainstorm with LocaLLM AI',
+              icon: Icons.auto_awesome_rounded,
+              color: AppColors.amber,
+              onTap: () {
                 Navigator.pop(dialogContext);
-                context.read<RoomsBloc>().add(const CreateRoomRequested(type: RoomType.ai, name: 'AI Brainstorm'));
+                context.read<RoomsBloc>().add(
+                      const CreateRoomRequested(type: RoomType.ai, name: 'AI Brainstorm'),
+                    );
               },
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: AppSpacing.md),
             _buildCreateOption(
-              context,
-              'Public Thread',
-              'Start a group discussion',
-              Icons.groups_outlined,
-              () {
+              title: 'Public Thread',
+              subtitle: 'Open community discussion',
+              icon: Icons.groups_rounded,
+              color: AppColors.emerald,
+              onTap: () {
                 Navigator.pop(dialogContext);
-                context.read<RoomsBloc>().add(const CreateRoomRequested(type: RoomType.thread, isPublic: true, name: 'New Thread'));
+                context.read<RoomsBloc>().add(
+                      const CreateRoomRequested(
+                        type: RoomType.thread,
+                        isPublic: true,
+                        name: 'New Thread',
+                      ),
+                    );
               },
             ),
           ],
@@ -179,31 +213,42 @@ class RoomsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildCreateOption(BuildContext context, String title, String sub, IconData icon, VoidCallback onTap) {
-    return InkWell(
+  Widget _buildCreateOption({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return AppSurfaceCard(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      color: AppColors.bgSurface,
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          border: Border.all(color: Colors.white10),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, color: Colors.amber, size: 24),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                  Text(sub, style: const TextStyle(color: Colors.white38, fontSize: 12)),
-                ],
-              ),
+      child: Row(
+        children: [
+          AppModuleIconBadge(icon: icon, color: color, size: 40),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontFamily: 'Outfit',
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 14.5,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

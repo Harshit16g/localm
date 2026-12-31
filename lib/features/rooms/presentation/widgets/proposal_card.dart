@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../../core/theme/app_tokens.dart';
+import '../../../../shared/widgets/app_components.dart';
 import '../../domain/entities/room_message.dart';
 
 class ProposalCard extends StatelessWidget {
@@ -19,94 +21,85 @@ class ProposalCard extends StatelessWidget {
     final bool isApproved = message.proposalStatus == ProposalStatus.approved;
     final bool isRejected = message.proposalStatus == ProposalStatus.rejected;
 
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.amber[900]!.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isApproved ? Colors.green.withOpacity(0.5) 
-                 : isRejected ? Colors.red.withOpacity(0.5)
-                 : Colors.amber.withOpacity(0.3),
-          width: 1.5,
-        ),
-      ),
+    final Color accent = isApproved
+        ? AppColors.success
+        : isRejected
+            ? AppColors.error
+            : AppColors.amber;
+    final String statusLabel = isApproved
+        ? 'Approved'
+        : isRejected
+            ? 'Rejected'
+            : 'Pending Review';
+    final IconData statusIcon = isApproved
+        ? Icons.check_circle_rounded
+        : isRejected
+            ? Icons.cancel_rounded
+            : Icons.schedule_rounded;
+
+    return AppSurfaceCard(
+      margin: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+      color: AppColors.bgElevated,
+      borderColor: accent.withValues(alpha: 0.45),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                const Icon(Icons.auto_awesome, color: Colors.amber, size: 16),
-                const SizedBox(width: 8),
-                Text(
-                  'AI Proposed Post',
+          Row(
+            children: [
+              const Icon(Icons.auto_awesome_rounded, color: AppColors.amber, size: 17),
+              const SizedBox(width: AppSpacing.sm),
+              const Expanded(
+                child: Text(
+                  'Proposed Thread Post',
                   style: TextStyle(
-                    color: Colors.amber[100],
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 0.5,
+                    fontFamily: 'Outfit',
+                    color: AppColors.textPrimary,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                const Spacer(),
-                if (isApproved)
-                  const Icon(Icons.check_circle, color: Colors.green, size: 16)
-                else if (isRejected)
-                  const Icon(Icons.cancel, color: Colors.red, size: 16),
+              ),
+              AppStatusPill(label: statusLabel, color: accent, icon: statusIcon),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            message.content,
+            style: const TextStyle(
+              fontFamily: 'Inter',
+              color: AppColors.textSecondary,
+              fontSize: 14,
+              height: 1.5,
+            ),
+          ),
+          if (isPending) ...[
+            const SizedBox(height: AppSpacing.lg),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: onReject,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: AppColors.error,
+                      side: BorderSide(color: AppColors.error.withValues(alpha: 0.6)),
+                    ),
+                    child: const Text('Reject'),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: onApprove,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.emerald,
+                      foregroundColor: const Color(0xFF042F2E),
+                    ),
+                    child: const Text('Approve & Post'),
+                  ),
+                ),
               ],
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            child: Text(
-              message.content,
-              style: const TextStyle(color: Colors.white, fontSize: 14, height: 1.4),
-            ),
-          ),
-          if (isPending)
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: onReject,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.red,
-                        side: const BorderSide(color: Colors.redAccent),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      child: const Text('Reject'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: ElevatedButton(
-                      onPressed: onApprove,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.green[800],
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      child: const Text('Approve & Post'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          if (isApproved || isRejected)
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text(
-                isApproved ? 'Status: Approved' : 'Status: Rejected',
-                style: TextStyle(
-                  color: isApproved ? Colors.green : Colors.red,
-                  fontSize: 11,
-                  fontStyle: FontStyle.italic,
-                ),
-              ),
-            ),
+          ],
         ],
       ),
     );

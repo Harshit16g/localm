@@ -23,6 +23,8 @@ import 'features/home/domain/repositories/post_repository.dart';
 import 'features/home/data/repositories/post_repository_impl.dart';
 import 'features/home/presentation/bloc/posts_bloc.dart';
 import 'features/home/presentation/bloc/events/posts_event.dart';
+import 'core/theme/app_theme.dart';
+import 'core/theme/data/theme_data.dart';
 import 'core/theme/data/theme_repository.dart';
 import 'core/theme/bloc/theme_bloc.dart';
 import 'core/theme/bloc/theme_state.dart';
@@ -162,15 +164,16 @@ class MyApp extends StatelessWidget {
         ],
         child: BlocBuilder<ThemeBloc, ThemeState>(
           builder: (context, state) {
-            ThemeData theme = ThemeData.dark();
+            ThemeData activeTheme = AppThemeData.darkTheme;
             if (state is ThemeLoaded) {
-              theme = state.themeData;
+              activeTheme = state.themeData;
             }
 
             return MaterialApp(
               title: 'LocaLLM',
               debugShowCheckedModeBanner: false,
-              theme: theme,
+              theme: activeTheme,
+              darkTheme: AppThemeData.getTheme(AppTheme.dark),
               home: const AuthGate(),
             );
           },

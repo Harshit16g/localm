@@ -1,43 +1,63 @@
 import 'package:flutter/material.dart';
-import 'glass_container.dart';
+import '../../core/theme/app_tokens.dart';
 
 class GlassButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final Widget child;
   final bool isLoading;
-  final Color? color; // Add the color property
+  final Color? color;
 
   const GlassButton({
     super.key,
     required this.onPressed,
     required this.child,
     this.isLoading = false,
-    this.color, // Make color parameter available in the constructor
+    this.color,
   });
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: isLoading ? null : onPressed,
-      borderRadius: BorderRadius.circular(12),
-      child: GlassContainer(
-        borderRadius: 12,
-        // Use the provided color, or default to a neutral glass
-        color: color ?? Colors.white.withValues(alpha: 0.15),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 14.0),
-          child: Center(
-            child: isLoading
-                ? const SizedBox(
-                    height: 24,
-                    width: 24,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                  )
-                : DefaultTextStyle(
-                    style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
-                    child: child,
-                  ),
+    final enabled = onPressed != null && !isLoading;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      child: Opacity(
+        opacity: enabled ? 1.0 : 0.55,
+        child: Material(
+          color: color ?? AppColors.bgElevated,
+          borderRadius: BorderRadius.circular(AppRadius.md),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: enabled ? onPressed : null,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: AppSizes.touchTarget),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                border: Border.all(color: AppColors.borderStrong),
+              ),
+              child: Center(
+                child: isLoading
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          valueColor: AlwaysStoppedAnimation<Color>(AppColors.textPrimary),
+                        ),
+                      )
+                    : DefaultTextStyle.merge(
+                        style: const TextStyle(
+                          fontFamily: 'Outfit',
+                          color: AppColors.textPrimary,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        child: child,
+                      ),
+              ),
+            ),
           ),
         ),
       ),

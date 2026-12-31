@@ -4,6 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/local_db/local_database.dart';
+import '../../../../core/theme/app_tokens.dart';
+import '../../../../shared/widgets/app_components.dart';
 import '../../domain/repositories/ai_repository.dart';
 import '../bloc/ai_chat_bloc.dart';
 import '../bloc/events/ai_chat_event.dart';
@@ -512,22 +514,17 @@ class _AiAssistantDetailScreenState extends State<AiAssistantDetailScreen> with 
       child: Builder(
         builder: (context) {
           return Scaffold(
-            backgroundColor: const Color(0xFF0F0F11),
+            backgroundColor: AppColors.bgCanvas,
             appBar: AppBar(
-              backgroundColor: Colors.transparent,
+              backgroundColor: AppColors.bgCanvas,
               elevation: 0,
-              iconTheme: const IconThemeData(color: Colors.white70),
+              iconTheme: const IconThemeData(color: AppColors.textSecondary),
               title: Row(
                 children: [
-                  Container(
-                    width: 32, height: 32,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: widget.botColor.withValues(alpha: 0.15),
-                    ),
-                    child: Center(
-                      child: Text(widget.botEmoji, style: const TextStyle(fontSize: 16)),
-                    ),
+                  AppModuleIconBadge(
+                    icon: AppModuleMeta.byId(widget.botId).icon,
+                    color: widget.botColor,
+                    size: 34,
                   ),
                   const SizedBox(width: 10),
                   Column(

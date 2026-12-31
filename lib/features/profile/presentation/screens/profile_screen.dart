@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../../../shared/widgets/glass_container.dart';
+import '../../../../core/services/ideas_service.dart';
+import '../../../../core/theme/app_tokens.dart';
+import '../../../../shared/widgets/app_components.dart';
+import '../../../ai/presentation/widgets/ai_settings_sheet.dart';
 import '../bloc/profile_bloc.dart';
 import '../bloc/events/profile_event.dart';
 import '../bloc/states/profile_state.dart';
 import 'profile_edit_screen.dart';
-import '../../../../core/services/ideas_service.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -31,445 +33,402 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _loadSavedIdeas() async {
     final ideas = await IdeasService.getIdeas();
     if (mounted) {
-      setState(() {
-        _savedIdeas = ideas;
-      });
+      setState(() => _savedIdeas = ideas);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0A0C),
-      body: Container(
-        decoration: BoxDecoration(
-          gradient: RadialGradient(
-            center: Alignment.bottomLeft,
-            radius: 1.6,
-            colors: [
-              Colors.amber[900]!.withValues(alpha: 0.05),
-              const Color(0xFF0A0A0C),
-            ],
-          ),
-        ),
-        child: SafeArea(
-          child: BlocConsumer<ProfileBloc, ProfileState>(
-            listener: (context, state) {
-              if (state.errorMessage != null) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(state.errorMessage!)),
-                );
-              }
-            },
-            builder: (context, state) {
-              if (state.isLoading) {
-                return const Center(child: CircularProgressIndicator(color: Colors.amber));
-              }
+      backgroundColor: AppColors.bgCanvas,
+      body: SafeArea(
+        child: BlocConsumer<ProfileBloc, ProfileState>(
+          listener: (context, state) {
+            if (state.errorMessage != null) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(backgroundColor: AppColors.error, content: Text(state.errorMessage!)),
+              );
+            }
+          },
+          builder: (context, state) {
+            if (state.isLoading) {
+              return const Center(
+                child: CircularProgressIndicator(color: AppColors.emerald),
+              );
+            }
 
-              if (state.profile == null) {
-                return Center(
+            if (state.profile == null) {
+              return AppEmptyState(
+                icon: Icons.person_off_outlined,
+                title: 'Profile unavailable',
+                subtitle: 'Could not load your profile details right now.',
+                actionLabel: 'Retry',
+                onAction: () {
+                  final userId = Supabase.instance.client.auth.currentUser?.id;
+                  if (userId != null) {
+                    context.read<ProfileBloc>().add(ProfileLoadRequested(userId));
+                  }
+                },
+              );
+            }
+
+            final profile = state.profile!;
+
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: AppSizes.maxContentWidth),
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Icon(Icons.person_off_rounded, size: 60, color: Colors.white24),
-                      const SizedBox(height: 16),
-                      const Text(
-                        'No profile found',
-                        style: TextStyle(color: Colors.white38, fontFamily: 'Outfit'),
-                      ),
-                      const SizedBox(height: 16),
-                      ElevatedButton(
-                        onPressed: () {
-                          final userId = Supabase.instance.client.auth.currentUser?.id;
-                          if (userId != null) {
-                            context.read<ProfileBloc>().add(ProfileLoadRequested(userId));
-                          }
-                        },
-                        style: ElevatedButton.styleFrom(backgroundColor: Colors.amber[800]),
-                        child: const Text('Retry'),
-                      ),
-                    ],
-                  ),
-                );
-              }
-
-              final profile = state.profile!;
-
-              return SingleChildScrollView(
-                padding: const EdgeInsets.all(20.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    const SizedBox(height: 10),
-                    // Stunning Page Title
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: const Text(
-                        'My Profile',
-                        style: TextStyle(
-                          fontFamily: 'Outfit',
-                          fontSize: 26,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-
-                    // Avatar Stack with animated neon gradient borders
-                    Center(
-                      child: Stack(
-                        alignment: Alignment.center,
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Container(
-                            width: 114, height: 114,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: const LinearGradient(
-                                colors: [Colors.amber, Colors.orangeAccent, Colors.redAccent],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
+                          const Text(
+                            'Profile',
+                            style: TextStyle(
+                              fontFamily: 'Outfit',
+                              fontSize: 26,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
                             ),
                           ),
-                          Container(
-                            width: 108, height: 108,
-                            decoration: const BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Color(0xFF0A0A0C),
+                          IconButton(
+                            tooltip: 'Edge & Gateway Settings',
+                            icon: const Icon(Icons.tune_rounded, color: AppColors.emerald),
+                            onPressed: () => AiSettingsSheet.show(context),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.xl),
+
+                      // Avatar + identity
+                      Center(
+                        child: Container(
+                          padding: const EdgeInsets.all(3),
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: LinearGradient(
+                              colors: [AppColors.emerald, AppColors.amber],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
                             ),
                           ),
-                          CircleAvatar(
-                            radius: 50,
-                            backgroundColor: Colors.grey[900],
+                          child: CircleAvatar(
+                            radius: 48,
+                            backgroundColor: AppColors.bgElevated,
                             backgroundImage: profile.avatarUrl != null
                                 ? NetworkImage(profile.avatarUrl!)
                                 : null,
                             child: profile.avatarUrl == null
-                                ? const Icon(Icons.person, size: 48, color: Colors.white60)
+                                ? const Icon(Icons.person_rounded, size: 46, color: AppColors.textMuted)
                                 : null,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      Text(
+                        profile.fullName ?? 'Member',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontFamily: 'Outfit',
+                          fontSize: 21,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        profile.email,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontFamily: 'Inter',
+                          fontSize: 13.5,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.xl),
+
+                      // Honest live summary counters
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _buildStatCard(
+                              'AI Modules',
+                              '${AppModuleMeta.all.length}',
+                              AppColors.emerald,
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.md),
+                          Expanded(
+                            child: _buildStatCard(
+                              'Saved Ideas',
+                              '${_savedIdeas.length}',
+                              AppColors.amber,
+                            ),
                           ),
                         ],
                       ),
-                    ),
-                    const SizedBox(height: 18),
+                      const SizedBox(height: AppSpacing.lg),
 
-                    // Name
-                    Text(
-                      profile.fullName ?? 'No Name',
-                      style: const TextStyle(
-                        fontFamily: 'Outfit',
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-
-                    // Email
-                    Text(
-                      profile.email,
-                      style: TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 13,
-                        color: Colors.white.withValues(alpha: 0.4),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-
-                    // High-End Statistics grid panel
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        _buildStatItem('Discussions', '12', Colors.tealAccent),
-                        _buildStatItem('Active Bots', '6', Colors.amberAccent),
-                        _buildStatItem('Proposals', '8', Colors.redAccent),
-                      ],
-                    ),
-                    const SizedBox(height: 28),
-
-                    // Bio Card Section
-                    GlassContainer(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16.0),
+                      // Bio
+                      AppSurfaceCard(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
+                            const Row(
                               children: [
-                                Icon(Icons.chrome_reader_mode_outlined, color: Colors.amber, size: 18),
-                                const SizedBox(width: 8),
-                                const Text(
-                                  'About Me & Bio',
+                                Icon(Icons.info_outline_rounded, color: AppColors.emerald, size: 18),
+                                SizedBox(width: AppSpacing.sm),
+                                Text(
+                                  'About',
                                   style: TextStyle(
                                     fontFamily: 'Outfit',
-                                    fontSize: 14.5,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.white,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textPrimary,
                                   ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 10),
+                            const SizedBox(height: AppSpacing.sm),
                             Text(
-                              profile.bio ?? 'No bio has been added to this profile yet. Describe your agricultural or business experience!',
-                              style: TextStyle(
+                              (profile.bio != null && profile.bio!.trim().isNotEmpty)
+                                  ? profile.bio!
+                                  : 'Add your farming or local business focus to personalize your profile.',
+                              style: const TextStyle(
                                 fontFamily: 'Inter',
-                                fontSize: 12.5,
-                                color: Colors.white.withValues(alpha: 0.6),
-                                height: 1.45,
+                                fontSize: 13.5,
+                                color: AppColors.textSecondary,
+                                height: 1.5,
                               ),
                             ),
                           ],
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 16),
+                      const SizedBox(height: AppSpacing.md),
 
-                    // Phone Number Card Section
-                    GlassContainer(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 4.0),
-                        child: ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Colors.white.withValues(alpha: 0.03),
-                            ),
-                            child: const Icon(Icons.phone_outlined, color: Colors.white70, size: 18),
-                          ),
-                          title: const Text(
-                            'Phone Listing',
-                            style: TextStyle(fontFamily: 'Outfit', fontSize: 13.5, fontWeight: FontWeight.bold, color: Colors.white),
-                          ),
-                          subtitle: Text(
-                            profile.phoneNumber ?? 'Not verified',
-                            style: TextStyle(fontFamily: 'Inter', fontSize: 12, color: Colors.white.withValues(alpha: 0.4)),
-                          ),
+                      // Phone
+                      AppSurfaceCard(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.lg,
+                          vertical: AppSpacing.md,
                         ),
-                      ),
-                    ),
-
-                    // Workspace Ideas Ledger Board
-                    const SizedBox(height: 28),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Row(
-                        children: [
-                          const Icon(Icons.star_rounded, color: Colors.amber, size: 20),
-                          const SizedBox(width: 8),
-                          const Text(
-                            'Workspace Ideas Ledger',
-                            style: TextStyle(
-                              fontFamily: 'Outfit',
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
+                        child: Row(
+                          children: [
+                            const AppModuleIconBadge(
+                              icon: Icons.phone_outlined,
+                              color: AppColors.info,
+                              size: 40,
                             ),
-                          ),
-                          const Spacer(),
-                          IconButton(
-                            icon: const Icon(Icons.refresh_rounded, color: Colors.white38, size: 18),
-                            onPressed: _loadSavedIdeas,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    if (_savedIdeas.isEmpty)
-                      GlassContainer(
-                        child: Padding(
-                          padding: const EdgeInsets.all(20.0),
-                          child: Center(
-                            child: Column(
-                              children: [
-                                const Icon(Icons.star_outline_rounded, color: Colors.white24, size: 36),
-                                const SizedBox(height: 10),
-                                const Text(
-                                  'Your Ledger is empty',
-                                  style: TextStyle(fontFamily: 'Outfit', fontSize: 13, color: Colors.white54, fontWeight: FontWeight.bold),
-                                ),
-                                const SizedBox(height: 4),
-                                const Text(
-                                  'Long-press message bubbles to bookmark important ideas here',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(fontFamily: 'Inter', fontSize: 11, color: Colors.white30),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      )
-                    else
-                      ListView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: _savedIdeas.length,
-                        itemBuilder: (context, index) {
-                          final idea = _savedIdeas[index];
-                          return Container(
-                            margin: const EdgeInsets.only(bottom: 12),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.02),
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: Colors.white.withOpacity(0.04)),
-                            ),
-                            child: ClipRRect(
-                              borderRadius: BorderRadius.circular(16),
-                              child: ExpansionTile(
-                                collapsedIconColor: Colors.amber,
-                                iconColor: Colors.amberAccent,
-                                leading: Container(
-                                  padding: const EdgeInsets.all(8),
-                                  decoration: BoxDecoration(
-                                    color: Colors.amber.withOpacity(0.1),
-                                    shape: BoxShape.circle,
-                                  ),
-                                  child: const Icon(Icons.lightbulb_outline_rounded, color: Colors.amber, size: 16),
-                                ),
-                                title: Text(
-                                  idea.source,
-                                  style: const TextStyle(fontFamily: 'Outfit', fontSize: 13, fontWeight: FontWeight.bold, color: Colors.white),
-                                ),
-                                subtitle: Text(
-                                  'Saved on ${idea.savedAt.toIso8601String().split('T')[0]}',
-                                  style: TextStyle(fontFamily: 'Inter', fontSize: 10.5, color: Colors.white.withOpacity(0.35)),
-                                ),
+                            const SizedBox(width: AppSpacing.md),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          idea.content,
-                                          style: const TextStyle(fontFamily: 'Inter', fontSize: 13, color: Colors.white70, height: 1.45),
-                                        ),
-                                        const SizedBox(height: 12),
-                                        Row(
-                                          mainAxisAlignment: MainAxisAlignment.end,
-                                          children: [
-                                            TextButton.icon(
-                                              onPressed: () async {
-                                                await IdeasService.deleteIdea(idea.id);
-                                                _loadSavedIdeas();
-                                                ScaffoldMessenger.of(context).showSnackBar(
-                                                  const SnackBar(
-                                                    backgroundColor: Colors.redAccent,
-                                                    content: Text('Idea deleted from Ledger!'),
-                                                  ),
-                                                );
-                                              },
-                                              icon: const Icon(Icons.delete_outline_rounded, size: 14, color: Colors.redAccent),
-                                              label: const Text('Delete', style: TextStyle(fontFamily: 'Outfit', color: Colors.redAccent, fontSize: 11, fontWeight: FontWeight.bold)),
-                                            ),
-                                          ],
-                                        ),
-                                      ],
+                                  const Text(
+                                    'Phone Number',
+                                    style: TextStyle(
+                                      fontFamily: 'Outfit',
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.textPrimary,
+                                    ),
+                                  ),
+                                  Text(
+                                    profile.phoneNumber ?? 'Not provided',
+                                    style: const TextStyle(
+                                      fontFamily: 'Inter',
+                                      fontSize: 13,
+                                      color: AppColors.textMuted,
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                          );
-                        },
+                          ],
+                        ),
                       ),
+                      const SizedBox(height: AppSpacing.xl),
 
-                    const SizedBox(height: 28),
+                      // Saved Ideas Ledger
+                      Row(
+                        children: [
+                          const Icon(Icons.bookmark_rounded, color: AppColors.amber, size: 20),
+                          const SizedBox(width: AppSpacing.sm),
+                          const Expanded(
+                            child: Text(
+                              'Saved Ideas',
+                              style: TextStyle(
+                                fontFamily: 'Outfit',
+                                fontSize: 16.5,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Refresh saved ideas',
+                            icon: const Icon(Icons.refresh_rounded, color: AppColors.textMuted),
+                            onPressed: _loadSavedIdeas,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      if (_savedIdeas.isEmpty)
+                        const AppSurfaceCard(
+                          child: AppEmptyState(
+                            icon: Icons.bookmark_border_rounded,
+                            title: 'No saved ideas yet',
+                            subtitle: 'Long-press any message in Rooms to save it here.',
+                          ),
+                        )
+                      else
+                        ..._savedIdeas.map((idea) {
+                          return AppSurfaceCard(
+                            margin: const EdgeInsets.only(bottom: AppSpacing.md),
+                            padding: EdgeInsets.zero,
+                            child: ExpansionTile(
+                              collapsedIconColor: AppColors.textMuted,
+                              iconColor: AppColors.amber,
+                              leading: const AppModuleIconBadge(
+                                icon: Icons.lightbulb_outline_rounded,
+                                color: AppColors.amber,
+                                size: 36,
+                              ),
+                              title: Text(
+                                idea.source,
+                                style: const TextStyle(
+                                  fontFamily: 'Outfit',
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                              subtitle: Text(
+                                'Saved ${idea.savedAt.toIso8601String().split('T')[0]}',
+                                style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                              ),
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    children: [
+                                      Text(
+                                        idea.content,
+                                        style: const TextStyle(
+                                          fontFamily: 'Inter',
+                                          fontSize: 13.5,
+                                          color: AppColors.textSecondary,
+                                          height: 1.5,
+                                        ),
+                                      ),
+                                      Align(
+                                        alignment: Alignment.centerRight,
+                                        child: TextButton.icon(
+                                          onPressed: () async {
+                                            final messenger = ScaffoldMessenger.of(context);
+                                            await IdeasService.deleteIdea(idea.id);
+                                            await _loadSavedIdeas();
+                                            messenger.showSnackBar(
+                                              const SnackBar(content: Text('Idea removed')),
+                                            );
+                                          },
+                                          icon: const Icon(
+                                            Icons.delete_outline_rounded,
+                                            size: 16,
+                                            color: AppColors.error,
+                                          ),
+                                          label: const Text(
+                                            'Delete',
+                                            style: TextStyle(color: AppColors.error),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }),
+                      const SizedBox(height: AppSpacing.xl),
 
-                    // Edit Profile Button
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
+                      ElevatedButton.icon(
                         onPressed: () {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (context) => ProfileEditScreen(profile: profile),
+                              builder: (_) => ProfileEditScreen(profile: profile),
                             ),
                           );
                         },
-                        icon: const Icon(Icons.tune_rounded, size: 18),
-                        label: const Text(
-                          'Configure Details',
-                          style: TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.bold, fontSize: 14),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          backgroundColor: Colors.amber[800],
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                        ),
+                        icon: const Icon(Icons.edit_outlined, size: 18),
+                        label: const Text('Edit Profile'),
                       ),
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Logout Button with premium neon-red outline
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
+                      const SizedBox(height: AppSpacing.md),
+                      OutlinedButton.icon(
+                        onPressed: () => AiSettingsSheet.show(context),
+                        icon: const Icon(Icons.memory_rounded, size: 18, color: AppColors.emerald),
+                        label: const Text('Edge Models & Vercel Gateway'),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      OutlinedButton.icon(
                         onPressed: () {
                           showDialog(
                             context: context,
-                            builder: (context) => AlertDialog(
-                              backgroundColor: const Color(0xFF161618),
-                              title: const Text('Logout', style: TextStyle(color: Colors.white, fontFamily: 'Outfit')),
+                            builder: (dialogCtx) => AlertDialog(
+                              title: const Text(
+                                'Log out',
+                                style: TextStyle(fontFamily: 'Outfit', color: AppColors.textPrimary),
+                              ),
                               content: const Text(
-                                'Are you sure you want to end your active workspace session?',
-                                style: TextStyle(color: Colors.white54, fontFamily: 'Inter'),
+                                'Are you sure you want to end this session?',
+                                style: TextStyle(color: AppColors.textSecondary),
                               ),
                               actions: [
                                 TextButton(
-                                  onPressed: () => Navigator.pop(context),
-                                  child: const Text('Keep Working', style: TextStyle(fontFamily: 'Inter')),
+                                  onPressed: () => Navigator.pop(dialogCtx),
+                                  child: const Text('Cancel'),
                                 ),
                                 TextButton(
                                   onPressed: () {
                                     context.read<ProfileBloc>().add(ProfileLogoutRequested());
-                                    Navigator.pop(context);
+                                    Navigator.pop(dialogCtx);
                                   },
-                                  child: const Text('Logout', style: TextStyle(color: Colors.redAccent, fontFamily: 'Inter')),
+                                  child: const Text(
+                                    'Log out',
+                                    style: TextStyle(color: AppColors.error),
+                                  ),
                                 ),
                               ],
                             ),
                           );
                         },
-                        icon: const Icon(Icons.logout_rounded, size: 16),
-                        label: const Text(
-                          'End Workspace Session',
-                          style: TextStyle(fontFamily: 'Outfit', fontWeight: FontWeight.bold, fontSize: 13.5),
-                        ),
                         style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          foregroundColor: Colors.redAccent,
-                          side: const BorderSide(color: Colors.redAccent, width: 1),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
+                          foregroundColor: AppColors.error,
+                          side: BorderSide(color: AppColors.error.withValues(alpha: 0.6)),
                         ),
+                        icon: const Icon(Icons.logout_rounded, size: 18),
+                        label: const Text('Log out'),
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: AppSpacing.lg),
+                    ],
+                  ),
                 ),
-              );
-            },
-          ),
+              ),
+            );
+          },
         ),
       ),
     );
   }
 
-  Widget _buildStatItem(String label, String count, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.015),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.03)),
-      ),
+  Widget _buildStatCard(String label, String count, Color color) {
+    return AppSurfaceCard(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
       child: Column(
         children: [
           Text(
@@ -477,17 +436,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
             style: TextStyle(
               color: color,
               fontFamily: 'Outfit',
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
             ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 2),
           Text(
             label,
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.35),
+            style: const TextStyle(
+              color: AppColors.textMuted,
               fontFamily: 'Inter',
-              fontSize: 11,
+              fontSize: 12,
             ),
           ),
         ],

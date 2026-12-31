@@ -2,6 +2,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
+import '../../../../core/theme/app_tokens.dart';
 import '../bloc/ai_chat_bloc.dart';
 import '../bloc/events/ai_chat_event.dart';
 import '../bloc/states/ai_chat_state.dart';
@@ -26,40 +27,6 @@ class _AiChatScreenState extends State<AiChatScreen> with TickerProviderStateMix
 
   bool _isListening = false;
   String _activeRole = 'partner'; // 'partner' | 'employee' | 'customer'
-
-  // Suggested starter prompts per LocaLLM module
-  final Map<String, Map<String, String>> _moduleSuggestions = {
-    'KrishiBot': {
-      'icon': '🌾',
-      'label': 'KrishiBot',
-      'prompt': 'Suggest pesticide or fertilizer for Yellow Rust in wheat crop',
-    },
-    'LocalBook': {
-      'icon': '📊',
-      'label': 'LocalBook',
-      'prompt': 'Add an expense transaction of 1500 rupees for organic fertilizer seeds',
-    },
-    'MedGuide': {
-      'icon': '🩺',
-      'label': 'MedGuide',
-      'prompt': 'Explain the first-aid treatment steps for heat stroke symptoms',
-    },
-    'TutorBot': {
-      'icon': '📚',
-      'label': 'TutorBot',
-      'prompt': 'Explain the formula of photosynthesis in science with equations',
-    },
-    'LangBridge': {
-      'icon': '🗣️',
-      'label': 'LangBridge',
-      'prompt': 'Translate "Please irrigate the paddy field today evening" into Hindi',
-    },
-    'SalesBuddy': {
-      'icon': '💰',
-      'label': 'SalesBuddy',
-      'prompt': 'Log a sale of 10 organic fertilizer bags at 350 rupees each in my ledger',
-    },
-  };
 
   @override
   void initState() {
@@ -377,66 +344,53 @@ class _AiChatScreenState extends State<AiChatScreen> with TickerProviderStateMix
   }
 
   Widget _buildModuleSuggestionsTray() {
-    return Container(
-      height: 48,
-      margin: const EdgeInsets.symmetric(vertical: 8.0),
-      child: ListView(
+    return SizedBox(
+      height: 46,
+      child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 12.0),
-        children: _moduleSuggestions.entries.map((entry) {
-          final moduleName = entry.key;
-          final details = entry.value;
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4.0),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(16),
-              onTap: () {
-                setState(() {
-                  _messageController.text = details['prompt']!;
-                });
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    backgroundColor: Colors.white.withOpacity(0.06),
-                    behavior: SnackBarBehavior.floating,
-                    duration: const Duration(seconds: 2),
-                    content: Text(
-                      'Prompt helper loaded for $moduleName.',
-                      style: const TextStyle(color: Colors.white, fontFamily: 'Inter'),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: 4),
+        itemCount: AppModuleMeta.all.length,
+        separatorBuilder: (_, __) => const SizedBox(width: AppSpacing.sm),
+        itemBuilder: (context, index) {
+          final module = AppModuleMeta.all[index];
+          return InkWell(
+            borderRadius: BorderRadius.circular(AppRadius.pill),
+            onTap: () {
+              setState(() {
+                _messageController.text = module.starterPrompt;
+              });
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  duration: const Duration(seconds: 2),
+                  content: Text('Loaded starter prompt for ${module.name}.'),
+                ),
+              );
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: AppColors.bgElevated,
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+                border: Border.all(color: module.color.withValues(alpha: 0.3)),
+              ),
+              child: Row(
+                children: [
+                  Icon(module.icon, size: 15, color: module.color),
+                  const SizedBox(width: 6),
+                  Text(
+                    module.name,
+                    style: const TextStyle(
+                      fontFamily: 'Inter',
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textSecondary,
                     ),
                   ),
-                );
-              },
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12.0, vertical: 8.0),
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.03),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: Colors.white.withOpacity(0.05),
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Text(
-                      details['icon']!,
-                      style: const TextStyle(fontSize: 15),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      details['label']!,
-                      style: const TextStyle(
-                        fontFamily: 'Inter',
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white70,
-                      ),
-                    ),
-                  ],
-                ),
+                ],
               ),
             ),
           );
-        }).toList(),
+        },
       ),
     );
   }

@@ -7,6 +7,7 @@ import '../../../../core/services/cactus_service.dart';
 import '../../../../core/services/connectivity_service.dart';
 import '../../../../core/services/local_llm_service.dart';
 import '../../../../core/services/vercel_gateway_client.dart';
+import '../../../../core/theme/app_tokens.dart';
 
 /// Bottom-sheet control center for managing LocaLLM's hybrid inference stack:
 /// - Routing policy (`Auto`, `Cloud Only`, `Offline On-Device`)
@@ -20,9 +21,9 @@ class AiSettingsSheet extends StatefulWidget {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF141418),
+      backgroundColor: AppColors.bgSurface,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
       ),
       builder: (_) => const AiSettingsSheet(),
     );
@@ -150,22 +151,22 @@ class _AiSettingsSheetState extends State<AiSettingsSheet> {
                 const SizedBox(height: 16),
                 Row(
                   children: [
-                    const Icon(Icons.memory_rounded, color: Color(0xFF10B981), size: 22),
+                    const Icon(Icons.memory_rounded, color: AppColors.emerald, size: 22),
                     const SizedBox(width: 10),
                     const Expanded(
                       child: Text(
-                        'LocaLLM Edge & Gateway Settings',
+                        'Edge & Gateway Settings',
                         style: TextStyle(
                           fontFamily: 'Outfit',
                           fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.textPrimary,
                         ),
                       ),
                     ),
                     _statusBadge(
                       connectivity.hasNetwork ? 'Online' : 'Offline',
-                      connectivity.hasNetwork ? Colors.green : Colors.orange,
+                      connectivity.hasNetwork ? AppColors.success : AppColors.amber,
                     ),
                   ],
                 ),
