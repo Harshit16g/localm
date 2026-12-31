@@ -456,7 +456,7 @@ class _AiChatScreenState extends State<AiChatScreen> with TickerProviderStateMix
             ),
             const SizedBox(height: 8),
             Text(
-              'Select a module tray above or ask a farming/business question.\nLocaLLM works online via Vercel AI Gateway and offline via Small LM + SQLite.',
+              'Pick a topic above or ask anything about farming, sales, or study.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: 'Inter',
@@ -628,24 +628,7 @@ class _AiChatScreenState extends State<AiChatScreen> with TickerProviderStateMix
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (message.engineLabel != null && message.engineLabel!.isNotEmpty) ...[
-              Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.05),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  message.engineLabel!,
-                  style: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 10,
-                    color: Colors.white54,
-                  ),
-                ),
-              ),
-            ],
+            // Technical engine badges stay tucked inside AI Settings.
 
             // Reasoning box if present
             if (message.reasoning != null) ...[

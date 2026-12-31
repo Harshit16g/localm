@@ -587,16 +587,7 @@ class _AiAssistantDetailScreenState extends State<AiAssistantDetailScreen> with 
               ],
             ),
             body: Container(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: Alignment.topRight,
-                  radius: 1.5,
-                  colors: [
-                    widget.botColor.withValues(alpha: 0.05),
-                    const Color(0xFF0F0F11),
-                  ],
-                ),
-              ),
+              color: AppColors.bgCanvas,
               child: TabBarView(
                 controller: _tabController,
                 children: [
@@ -786,19 +777,19 @@ class _AiAssistantDetailScreenState extends State<AiAssistantDetailScreen> with 
         ),
         padding: const EdgeInsets.all(14.0),
         decoration: BoxDecoration(
-          color: isUser 
-              ? widget.botColor.withValues(alpha: 0.12)
-              : Colors.white.withValues(alpha: 0.03),
+          color: isUser
+              ? widget.botColor.withValues(alpha: 0.14)
+              : AppColors.bgSurface,
           borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(16),
-            topRight: const Radius.circular(16),
-            bottomLeft: Radius.circular(isUser ? 16 : 4),
-            bottomRight: Radius.circular(isUser ? 4 : 16),
+            topLeft: const Radius.circular(AppRadius.lg),
+            topRight: const Radius.circular(AppRadius.lg),
+            bottomLeft: Radius.circular(isUser ? AppRadius.lg : 4),
+            bottomRight: Radius.circular(isUser ? 4 : AppRadius.lg),
           ),
           border: Border.all(
-            color: isUser 
-                ? widget.botColor.withValues(alpha: 0.25)
-                : Colors.white.withValues(alpha: 0.05),
+            color: isUser
+                ? widget.botColor.withValues(alpha: 0.30)
+                : AppColors.borderSubtle,
           ),
         ),
         child: Column(

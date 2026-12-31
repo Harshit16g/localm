@@ -75,6 +75,10 @@ class AiChatBloc extends Bloc<AiChatEvent, AiChatState> {
         isStreaming: false,
         errorMessage: 'An unexpected system error occurred.',
       ));
+    } finally {
+      if (state.isStreaming) {
+        emit(state.copyWith(isStreaming: false));
+      }
     }
   }
 

@@ -51,7 +51,7 @@ class VercelGatewayClient {
       : _clientFactory = clientFactory;
 
   http.Client _acquireClient() {
-    if (_clientFactory != null) return _clientFactory!();
+    if (_clientFactory != null) return _clientFactory();
     return _persistentClient ??= http.Client();
   }
 
@@ -157,16 +157,6 @@ class VercelGatewayClient {
     }
 
     final model = modelOverride ?? await getActiveModel();
-    final client = _acquireClient();
-    final request = http.Request('POST', Uri.parse('$baseUrl/chat/completions'));
-    request.headers.addAll({
-      'Authorization': 'Bearer $apiKey',
-      'Content-Type': 'application/json',
-      'Accept': 'text/event-stream',
-      'HTTP-Referer': 'https://github.com/Harshit16g/localm',
-      'X-Title': 'LocaLLM',
-    });
-
     final bodyMap = <String, dynamic>{
       'model': model,
       'messages': messages,
@@ -174,51 +164,73 @@ class VercelGatewayClient {
     };
     if (temperature != null) bodyMap['temperature'] = temperature;
     if (maxTokens != null) bodyMap['max_tokens'] = maxTokens;
-    request.body = jsonEncode(bodyMap);
 
-    try {
-      final streamedResponse = await client.send(request).timeout(const Duration(seconds: 30));
-      if (streamedResponse.statusCode != 200) {
-        final errorBody = await streamedResponse.stream.bytesToString();
-        throw HttpGatewayException(streamedResponse.statusCode, errorBody);
-      }
+    for (int attempt = 0; attempt < 2; attempt++) {
+      final client = _acquireClient();
+      final request = http.Request('POST', Uri.parse('$baseUrl/chat/completions'));
+      request.headers.addAll({
+        'Authorization': 'Bearer $apiKey',
+        'Content-Type': 'application/json',
+        'Accept': 'text/event-stream',
+        'HTTP-Referer': 'https://github.com/Harshit16g/localm',
+        'X-Title': 'LocaLLM',
+      });
+      request.body = jsonEncode(bodyMap);
 
-      final lines = streamedResponse.stream
-          .transform(utf8.decoder)
-          .transform(const LineSplitter());
-
-      await for (final line in lines) {
-        if (line.isEmpty || !line.startsWith('data: ')) continue;
-        final payload = line.substring(6).trim();
-        if (payload == '[DONE]') break;
-
-        Map<String, dynamic> chunk;
-        try {
-          chunk = jsonDecode(payload) as Map<String, dynamic>;
-        } catch (_) {
-          continue;
+      try {
+        final streamedResponse = await client.send(request).timeout(const Duration(seconds: 30));
+        if (streamedResponse.statusCode != 200) {
+          final errorBody = await streamedResponse.stream.bytesToString();
+          throw HttpGatewayException(streamedResponse.statusCode, errorBody);
         }
 
-        final choices = chunk['choices'] as List?;
-        if (choices == null || choices.isEmpty) continue;
-        final delta = choices[0]['delta'] as Map?;
-        if (delta == null) continue;
+        final lines = streamedResponse.stream
+            .transform(utf8.decoder)
+            .transform(const LineSplitter());
 
-        final content = (delta['content'] as String?) ?? '';
-        final reasoning = (delta['reasoning_content'] as String?) ??
-            (delta['reasoning'] as String?) ??
-            '';
+        await for (final line in lines) {
+          if (line.isEmpty || !line.startsWith('data: ')) continue;
+          final payload = line.substring(6).trim();
+          if (payload == '[DONE]') break;
 
-        if (content.isNotEmpty || reasoning.isNotEmpty) {
-          yield GatewayStreamChunk(
-            contentDelta: content,
-            reasoningDelta: reasoning,
-            rawDelta: content,
-          );
+          Map<String, dynamic> chunk;
+          try {
+            chunk = jsonDecode(payload) as Map<String, dynamic>;
+          } catch (_) {
+            continue;
+          }
+
+          final choices = chunk['choices'] as List?;
+          if (choices == null || choices.isEmpty) continue;
+          final delta = choices[0]['delta'] as Map?;
+          if (delta == null) continue;
+
+          final content = (delta['content'] as String?) ?? '';
+          final reasoning = (delta['reasoning_content'] as String?) ??
+              (delta['reasoning'] as String?) ??
+              '';
+
+          if (content.isNotEmpty || reasoning.isNotEmpty) {
+            yield GatewayStreamChunk(
+              contentDelta: content,
+              reasoningDelta: reasoning,
+              rawDelta: content,
+            );
+          }
         }
+        return;
+      } on HttpGatewayException {
+        rethrow;
+      } catch (_) {
+        // Drop potentially stale Android keep-alive socket and retry once.
+        if (_clientFactory == null) {
+          _persistentClient?.close();
+          _persistentClient = null;
+        }
+        if (attempt == 1) rethrow;
+      } finally {
+        _releaseClient(client);
       }
-    } finally {
-      _releaseClient(client);
     }
   }
 

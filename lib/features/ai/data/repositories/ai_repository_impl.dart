@@ -452,26 +452,69 @@ class AiRepositoryImpl implements AiRepository {
       }
     }
 
-    // 3. No internet + no Cactus Needle 3 / GGUF model loaded + non-tool query
+    // 3. No internet + no Cactus Needle 3 / GGUF model loaded + non-tool query.
+    // Respond warmly to greetings; keep offline fallback concise and user-friendly.
+    final greeting = _tryFriendlyGreeting(message, role);
+    if (greeting != null) {
+      yield ChatMessage(
+        id: responseId,
+        role: 'assistant',
+        content: greeting,
+        isStreaming: false,
+      );
+      return;
+    }
+
     yield ChatMessage(
       id: responseId,
       role: 'assistant',
-      content: '''
-📡 **Offline Edge Mode Active**
-
-No internet connection (or Vercel AI Gateway key) is active, and no offline weights (`needle3.cact` or `.gguf`) matched this open-ended query.
-
-### What works right now offline (SQLite):
-- **🌾 KrishiBot:** Ask about *wheat yellow rust*, *rice irrigation*, *cotton pests*, or *mustard aphids*
-- **📊 LocalBook:** *"Add expense 1200 for irrigation"* or *"Show cash flow summary"*
-- **📦 SalesBuddy:** *"Sold 5 rice bags at 850"* or *"Check inventory"*
-- **🩺 MedGuide:** *"First aid for heat stroke / burn / cut"*
-
-👉 Copy `needle3.cact` (35 MB) / `whistle.cact` (17 MB) / `mirage.cact` (22 MB) into `/sdcard/cactus/`, or open **AI Settings** to download an optional GGUF model.
-''',
+      content:
+          "I'm offline right now, so I can only handle quick commands for crops, expenses, sales, and first aid.\n\nTry a quick prompt or reconnect to the internet for full answers.",
       isStreaming: false,
-      engineLabel: 'Offline Edge Guide',
     );
+  }
+
+  String? _tryFriendlyGreeting(String rawMessage, String role) {
+    final normalized = rawMessage
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9\s]'), '')
+        .trim();
+    const greetings = {
+      'hi',
+      'hii',
+      'hiii',
+      'hello',
+      'hey',
+      'yo',
+      'namaste',
+      'namaskar',
+      'good morning',
+      'good afternoon',
+      'good evening',
+      'help',
+      'start',
+      'what can you do',
+      'who are you',
+    };
+    if (!greetings.contains(normalized)) return null;
+
+    switch (role) {
+      case 'localbook':
+        return 'Hi! I\'m **LocalBook**. Tell me an expense or income (e.g. *"Spent 500 on seeds"*), or ask for your cash flow summary.';
+      case 'krishibot':
+        return 'Hi! I\'m **KrishiBot**. Ask about crop diseases, fertilizers, pests, or irrigation for wheat, rice, maize, or cotton.';
+      case 'salesbuddy':
+        return 'Hi! I\'m **SalesBuddy**. Log a sale (e.g. *"Sold 5 rice bags"*) or ask to check your stock.';
+      case 'medguide':
+        return 'Hi! I\'m **MedGuide**. Describe a burn, cut, sprain, or heat exhaustion for quick first-aid steps.';
+      case 'tutorbot':
+        return 'Hi! I\'m **TutorBot**. Ask me to explain any math, physics, or science topic simply.';
+      case 'langbridge':
+        return 'Hi! I\'m **LangBridge**. Share text and the language you want (Hindi, Tamil, Telugu, etc.) to translate.';
+      default:
+        return 'Hi! I\'m **LocaLLM**. Ask me about crops, expenses, sales, first aid, study topics, or translations.';
+    }
   }
 
   /// Parses XML-style `<tool_call name="..." args='...' />` blocks emitted by cloud LLMs.

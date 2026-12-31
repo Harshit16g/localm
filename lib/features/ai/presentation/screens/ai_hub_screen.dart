@@ -1,17 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import '../../../../core/config/ai_gateway_config.dart';
-import '../../../../core/services/cactus_service.dart';
-import '../../../../core/services/connectivity_service.dart';
-import '../../../../core/services/local_llm_service.dart';
 import '../../../../core/theme/app_tokens.dart';
 import '../../../../shared/widgets/app_components.dart';
 import '../widgets/ai_settings_sheet.dart';
 import 'ai_assistant_detail_screen.dart';
 import 'ai_chat_screen.dart';
 
-/// Main LocaLLM AI Hub showcasing all 6 specialized modules with vector icons,
-/// live hybrid edge/cloud status, and quick access to unified AI chat & settings.
+/// Clean, consumer-grade LocaLLM AI Hub showcasing all 6 specialized assistants
+/// without internal routing pills, truncated tags, or heavy nested buttons.
 class AiHubScreen extends StatelessWidget {
   const AiHubScreen({super.key});
 
@@ -28,19 +23,34 @@ class AiHubScreen extends StatelessWidget {
                 AppSpacing.lg,
                 AppSpacing.lg,
                 AppSpacing.sm,
-                AppSpacing.sm,
+                AppSpacing.xs,
               ),
               child: Row(
                 children: [
                   const Expanded(
-                    child: Text(
-                      'LocaLLM AI Hub',
-                      style: TextStyle(
-                        fontFamily: 'Outfit',
-                        fontSize: 26,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.textPrimary,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'AI Hub',
+                          style: TextStyle(
+                            fontFamily: 'Outfit',
+                            fontSize: 28,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.3,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        SizedBox(height: 2),
+                        Text(
+                          'Pick an assistant to get started',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 13.5,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                   IconButton(
@@ -54,63 +64,16 @@ class AiHubScreen extends StatelessWidget {
                     },
                   ),
                   IconButton(
-                    tooltip: 'Edge & Gateway Settings',
-                    icon: const Icon(Icons.tune_rounded, color: AppColors.emerald),
+                    tooltip: 'AI Settings',
+                    icon: const Icon(Icons.tune_rounded, color: AppColors.textSecondary),
                     onPressed: () => AiSettingsSheet.show(context),
                   ),
                 ],
               ),
             ),
-
-            // Live hybrid routing status pill
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-              child: Builder(
-                builder: (ctx) {
-                  final connectivity = ctx.read<ConnectivityService>();
-                  final localLlm = ctx.read<LocalLlmService>();
-                  final cactus = ctx.read<CactusService>();
-                  return AnimatedBuilder(
-                    animation: Listenable.merge([connectivity, localLlm, cactus]),
-                    builder: (context, _) {
-                      final isCloud = connectivity.shouldAttemptCloud && connectivity.hasNetwork;
-                      final statusColor = isCloud ? AppColors.amber : AppColors.emerald;
-                      final statusText = isCloud
-                          ? 'Vercel AI Gateway'
-                          : (cactus.hasNeedleWeight
-                              ? 'Cactus Needle 3 Edge'
-                              : (localLlm.isReady
-                                  ? 'GGUF: ${localLlm.activePreset.displayName}'
-                                  : 'Offline SQLite Tools'));
-                      final subText = connectivity.mode == InferenceMode.offlineLocal
-                          ? 'Forced Offline'
-                          : (connectivity.hasNetwork ? 'Auto Routing' : 'No Internet');
-                      return AppStatusPill(
-                        label: '$statusText · $subText',
-                        color: statusColor,
-                        icon: isCloud ? Icons.cloud_done_outlined : Icons.offline_bolt_rounded,
-                        onTap: () => AiSettingsSheet.show(ctx),
-                      );
-                    },
-                  );
-                },
-              ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-              child: Text(
-                'Choose a specialized assistant for fast online or offline workflows.',
-                style: TextStyle(
-                  fontFamily: 'Inter',
-                  fontSize: 13,
-                  color: AppColors.textMuted,
-                ),
-              ),
-            ),
             const SizedBox(height: AppSpacing.md),
 
-            // Responsive 2-column (or wider tablet 3-column) card grid
+            // Responsive 2-column (or wider tablet 3-column) grid
             Expanded(
               child: LayoutBuilder(
                 builder: (context, constraints) {
@@ -126,7 +89,7 @@ class AiHubScreen extends StatelessWidget {
                       crossAxisCount: crossAxisCount,
                       crossAxisSpacing: AppSpacing.md,
                       mainAxisSpacing: AppSpacing.md,
-                      childAspectRatio: crossAxisCount == 3 ? 1.05 : 0.84,
+                      childAspectRatio: crossAxisCount == 3 ? 1.15 : 0.96,
                     ),
                     itemCount: AppModuleMeta.all.length,
                     itemBuilder: (context, index) {
@@ -152,8 +115,8 @@ class _BotModuleCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AppSurfaceCard(
-      padding: const EdgeInsets.all(AppSpacing.md + 2),
-      borderColor: bot.color.withValues(alpha: 0.22),
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      borderColor: AppColors.borderSubtle,
       onTap: () {
         Navigator.push(
           context,
@@ -171,25 +134,7 @@ class _BotModuleCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              AppModuleIconBadge(icon: bot.icon, color: bot.color, size: 40),
-              const Spacer(),
-              Flexible(
-                child: Text(
-                  bot.tag,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                    color: bot.color,
-                  ),
-                ),
-              ),
-            ],
-          ),
+          AppModuleIconBadge(icon: bot.icon, color: bot.color, size: 42),
           const SizedBox(height: AppSpacing.md),
           Text(
             bot.name,
@@ -197,60 +142,65 @@ class _BotModuleCard extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               fontFamily: 'Outfit',
-              fontSize: 16.5,
+              fontSize: 17,
               fontWeight: FontWeight.w700,
               color: AppColors.textPrimary,
             ),
           ),
-          const SizedBox(height: AppSpacing.xs),
+          const SizedBox(height: 4),
           Expanded(
             child: Text(
               bot.description,
-              maxLines: 3,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
                 fontFamily: 'Inter',
-                fontSize: 12,
+                fontSize: 12.5,
                 color: AppColors.textMuted,
-                height: 1.4,
+                height: 1.35,
               ),
             ),
           ),
-          const SizedBox(height: AppSpacing.sm),
-          SizedBox(
-            width: double.infinity,
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(0, 36),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                side: BorderSide(color: bot.color.withValues(alpha: 0.35)),
-                foregroundColor: AppColors.textSecondary,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => AiAssistantDetailScreen(
-                      botId: bot.id,
-                      botName: bot.name,
-                      botEmoji: '',
-                      botColor: bot.color,
-                      initialTabIndex: 1,
+          const Divider(color: AppColors.borderSubtle, height: AppSpacing.lg),
+          InkWell(
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => AiAssistantDetailScreen(
+                    botId: bot.id,
+                    botName: bot.name,
+                    botEmoji: '',
+                    botColor: bot.color,
+                    initialTabIndex: 1,
+                  ),
+                ),
+              );
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      bot.insightsLabel,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontFamily: 'Inter',
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: bot.color,
+                      ),
                     ),
                   ),
-                );
-              },
-              icon: Icon(Icons.bar_chart_rounded, size: 15, color: bot.color),
-              label: Text(
-                bot.insightsLabel,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontFamily: 'Outfit',
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                ),
+                  Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 15,
+                    color: bot.color,
+                  ),
+                ],
               ),
             ),
           ),

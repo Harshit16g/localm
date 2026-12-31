@@ -9,6 +9,8 @@ import 'package:localm/core/services/guest_mode_service.dart';
 import 'package:localm/core/services/local_llm_service.dart';
 import 'package:localm/core/services/vercel_gateway_client.dart';
 import 'package:localm/core/theme/data/theme_data.dart';
+import 'package:localm/features/ai/data/repositories/ai_repository_impl.dart';
+import 'package:localm/features/ai/data/repositories/ai_tools.dart';
 import 'package:localm/features/ai/presentation/screens/ai_hub_screen.dart';
 import 'package:localm/features/auth/domain/repositories/auth_repository.dart';
 import 'package:localm/features/auth/presentation/bloc/auth_bloc.dart';
@@ -19,7 +21,7 @@ import 'package:localm/features/rooms/domain/entities/room_message.dart';
 import 'package:localm/features/rooms/presentation/widgets/proposal_card.dart';
 import 'package:localm/shared/widgets/app_components.dart';
 import 'package:localm/shared/widgets/auth_button.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show AuthResponse;
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthResponse, SupabaseClient;
 
 class _FakeAuthRepository implements AuthRepository {
   @override
@@ -38,47 +40,56 @@ class _FakeAuthRepository implements AuthRepository {
 }
 
 void main() {
-  testWidgets('AiHubScreen renders all 6 LocaLLM modules with vector icons and status pill',
+  testWidgets('AiHubScreen renders all 6 LocaLLM modules cleanly without internal gateway pill',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    final connectivity = ConnectivityService();
-    final localLlm = LocalLlmService();
-    final cactus = CactusService();
-    final gateway = VercelGatewayClient();
-    addTearDown(connectivity.dispose);
-    addTearDown(localLlm.dispose);
-    addTearDown(cactus.dispose);
-    addTearDown(gateway.dispose);
-
     await tester.pumpWidget(
-      MultiProvider(
-        providers: [
-          ChangeNotifierProvider<ConnectivityService>.value(value: connectivity),
-          ChangeNotifierProvider<LocalLlmService>.value(value: localLlm),
-          ChangeNotifierProvider<CactusService>.value(value: cactus),
-          RepositoryProvider<VercelGatewayClient>.value(value: gateway),
-        ],
-        child: MaterialApp(
-          theme: AppThemeData.darkTheme,
-          home: const AiHubScreen(),
-        ),
+      MaterialApp(
+        theme: AppThemeData.darkTheme,
+        home: const AiHubScreen(),
       ),
     );
+    await tester.pumpAndSettle();
 
-    expect(find.text('LocaLLM AI Hub'), findsOneWidget);
+    expect(find.text('AI Hub'), findsOneWidget);
     expect(find.text('KrishiBot'), findsOneWidget);
     expect(find.text('LocalBook'), findsOneWidget);
     expect(find.text('SalesBuddy'), findsOneWidget);
     expect(find.text('MedGuide'), findsOneWidget);
     expect(find.text('TutorBot'), findsOneWidget);
     expect(find.text('LangBridge'), findsOneWidget);
+    expect(find.textContaining('Vercel AI Gateway'), findsNothing);
+    expect(find.textContaining('Auto Routing'), findsNothing);
     expect(find.byIcon(Icons.agriculture_rounded), findsOneWidget);
     expect(find.byIcon(Icons.tune_rounded), findsOneWidget);
     expect(AiGatewayConfig.defaultModel, 'google/gemini-2.5-flash-lite');
+  });
+
+  test('Offline greeting to LocalBook returns concise friendly reply with no developer text',
+      () async {
+    final connectivity = ConnectivityService();
+    final repo = AiRepositoryImpl(
+      aiTools: AiTools(client: SupabaseClient('https://example.supabase.co', 'test-anon-key')),
+      connectivityService: connectivity,
+    );
+    await connectivity.setInferenceMode(InferenceMode.offlineLocal);
+    addTearDown(connectivity.dispose);
+
+    final messages = await repo
+        .sendMessage(message: 'Hi', history: const [], role: 'localbook')
+        .toList();
+
+    expect(messages, isNotEmpty);
+    final last = messages.last;
+    expect(last.isStreaming, isFalse);
+    expect(last.content, contains('LocalBook'));
+    expect(last.content, isNot(contains('needle3.cact')));
+    expect(last.content, isNot(contains('/sdcard/cactus')));
+    expect(last.content, isNot(contains('Vercel AI Gateway')));
   });
 
   testWidgets('ProposalCard renders status pill and triggers Approve/Reject callbacks',
