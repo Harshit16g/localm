@@ -21,7 +21,7 @@ val flutterVersionName = localProperties.getProperty("flutter.versionName") ?: "
 android {
     namespace = "com.locallm.app"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = "27.0.12077973"
+    ndkVersion = "26.1.10909125"
 
     defaultConfig {
         applicationId = "com.locallm.app"
@@ -36,6 +36,7 @@ android {
         externalNativeBuild {
             cmake {
                 cppFlags += listOf("-std=c++17", "-O3")
+                abiFilters.add("arm64-v8a")
             }
         }
     }
