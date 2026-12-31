@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:localm/core/config/ai_gateway_config.dart';
+import 'package:localm/core/services/cactus_service.dart';
 import 'package:localm/core/services/offline_instruction_parser.dart';
 import 'package:localm/features/ai/data/repositories/ai_repository_impl.dart';
 
@@ -94,6 +95,28 @@ Let me look that up.
       expect(calls.first.name, 'krishibot_get_advice');
       expect(calls.first.args['crop_name'], 'wheat');
       expect(AiRepositoryImpl.stripToolCalls(sample), 'Let me look that up.');
+    });
+
+    test('parses Cactus Needle 3 structured tool-call JSON and metrics', () {
+      const sampleJson = '''
+{
+  "type": "call",
+  "confidence": 0.91,
+  "reasoning": "User reported yellow rust in wheat.",
+  "function_calls": [
+    {"name": "krishibot_get_advice", "arguments": {"crop_name": "wheat", "topic": "pest"}}
+  ],
+  "prefill_tps": 640.5,
+  "decode_tps": 255.2,
+  "peak_ram_mb": 117.0
+}
+''';
+      final parsed = CactusService.parseNeedleJson(sampleJson);
+      expect(parsed.hasCalls, isTrue);
+      expect(parsed.functionCalls.first.name, 'krishibot_get_advice');
+      expect(parsed.functionCalls.first.args['crop_name'], 'wheat');
+      expect(parsed.decodeTps, closeTo(255.2, 0.1));
+      expect(parsed.peakRamMb, closeTo(117.0, 0.1));
     });
   });
 }

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import '../../../../core/config/ai_gateway_config.dart';
+import '../../../../core/services/cactus_service.dart';
 import '../../../../core/services/connectivity_service.dart';
 import '../../../../core/services/local_llm_service.dart';
 import '../../../../core/services/offline_instruction_parser.dart';
@@ -16,16 +17,19 @@ class AiRepositoryImpl implements AiRepository {
   final AiTools _aiTools;
   final VercelGatewayClient _gatewayClient;
   final LocalLlmService _localLlmService;
+  final CactusService _cactusService;
   final ConnectivityService _connectivityService;
 
   AiRepositoryImpl({
     AiTools? aiTools,
     VercelGatewayClient? gatewayClient,
     LocalLlmService? localLlmService,
+    CactusService? cactusService,
     ConnectivityService? connectivityService,
   })  : _aiTools = aiTools ?? AiTools(),
         _gatewayClient = gatewayClient ?? VercelGatewayClient(),
         _localLlmService = localLlmService ?? LocalLlmService(),
+        _cactusService = cactusService ?? CactusService(),
         _connectivityService = connectivityService ?? ConnectivityService();
 
   static const Map<String, String> _toolLabels = {
@@ -131,6 +135,8 @@ class AiRepositoryImpl implements AiRepository {
       String contentBuf = '';
       String thinkBuf = '';
       String fullTurnText = '';
+      DateTime lastEmit = DateTime.fromMillisecondsSinceEpoch(0);
+      const emitInterval = Duration(milliseconds: 40);
 
       await for (final delta in _gatewayClient.streamChatCompletion(
         messages: apiMessages,
@@ -194,15 +200,20 @@ class AiRepositoryImpl implements AiRepository {
           }
         }
 
-        yield ChatMessage(
-          id: responseId,
-          role: 'assistant',
-          content: stripToolCalls(currentContent),
-          reasoning: currentReasoning.trim().isNotEmpty ? currentReasoning : null,
-          toolQueue: List.from(activeToolQueue),
-          isStreaming: true,
-          engineLabel: engineLabel,
-        );
+        // Throttle UI emissions (~25 fps) to eliminate per-token rebuild storms.
+        final now = DateTime.now();
+        if (now.difference(lastEmit) >= emitInterval) {
+          lastEmit = now;
+          yield ChatMessage(
+            id: responseId,
+            role: 'assistant',
+            content: stripToolCalls(currentContent),
+            reasoning: currentReasoning.trim().isNotEmpty ? currentReasoning : null,
+            toolQueue: List.from(activeToolQueue),
+            isStreaming: true,
+            engineLabel: engineLabel,
+          );
+        }
       }
 
       if (contentBuf.isNotEmpty && !inThink) {
@@ -268,15 +279,20 @@ class AiRepositoryImpl implements AiRepository {
         toolResultsBuffer.writeln(toolResultJson);
         toolResultsBuffer.writeln();
 
-        yield ChatMessage(
-          id: responseId,
-          role: 'assistant',
-          content: stripToolCalls(currentContent),
-          reasoning: currentReasoning.trim().isNotEmpty ? currentReasoning : null,
-          toolQueue: List.from(activeToolQueue),
-          isStreaming: true,
-          engineLabel: engineLabel,
-        );
+        // Throttle UI emissions (~25 fps) to eliminate per-token rebuild storms.
+        final now = DateTime.now();
+        if (now.difference(lastEmit) >= emitInterval) {
+          lastEmit = now;
+          yield ChatMessage(
+            id: responseId,
+            role: 'assistant',
+            content: stripToolCalls(currentContent),
+            reasoning: currentReasoning.trim().isNotEmpty ? currentReasoning : null,
+            toolQueue: List.from(activeToolQueue),
+            isStreaming: true,
+            engineLabel: engineLabel,
+          );
+        }
       }
 
       apiMessages.add({'role': 'assistant', 'content': fullTurnText});
@@ -300,7 +316,93 @@ class AiRepositoryImpl implements AiRepository {
     required List<ChatMessage> history,
     required String role,
   }) async* {
-    // 1. If a local GGUF model is loaded via llamadart, run full on-device inference + tools.
+    // Tier 0 (<2ms, ~0 MB RAM): instant deterministic parser for direct structured commands.
+    final intent = OfflineInstructionParser.parse(message, role: role);
+    if (intent != null && !_localLlmService.isReady) {
+      final taskId = 'offline_${DateTime.now().millisecondsSinceEpoch}';
+      final runningTask = ToolTask(
+        id: taskId,
+        name: intent.toolName,
+        label: intent.summaryLabel,
+        status: 'running',
+      );
+      final resultJson = await _aiTools.executeTool(
+        intent.toolName,
+        intent.args,
+        preferOffline: true,
+      );
+      final doneTask = runningTask.copyWith(
+        status: resultJson.contains('"error":') ? 'error' : 'done',
+        result: resultJson,
+      );
+      final formatted = OfflineInstructionParser.formatToolResultMarkdown(
+        intent,
+        resultJson,
+        hasLocalModelLoaded: _localLlmService.isReady,
+      );
+      yield ChatMessage(
+        id: responseId,
+        role: 'assistant',
+        content: formatted,
+        toolQueue: [doneTask],
+        isStreaming: false,
+        engineLabel: 'Tier 0 · Instant SQLite',
+      );
+      return;
+    }
+
+    // Tier 1 (Cactus Needle 3, 35 MB / ~117 MB peak RAM, lazy + idle-unloaded):
+    // Ultra-fast grammar-constrained tool calling off the UI thread.
+    if (_cactusService.hasNeedleWeight) {
+      final needleRes = await _cactusService.planToolCalls(message);
+      if (needleRes != null && needleRes.hasCalls) {
+        final tasks = <ToolTask>[];
+        final outputs = StringBuffer();
+        for (final call in needleRes.functionCalls) {
+          final resultJson = await _aiTools.executeTool(
+            call.name,
+            call.args,
+            preferOffline: true,
+          );
+          tasks.add(
+            ToolTask(
+              id: 'cactus_${DateTime.now().millisecondsSinceEpoch}_${call.name}',
+              name: call.name,
+              label: _toolLabels[call.name] ?? call.name,
+              status: resultJson.contains('"error":') ? 'error' : 'done',
+              result: resultJson,
+            ),
+          );
+          final fakeIntent = OfflineInstructionIntent(
+            toolName: call.name,
+            args: call.args,
+            summaryLabel: _toolLabels[call.name] ?? call.name,
+          );
+          outputs.writeln(
+            OfflineInstructionParser.formatToolResultMarkdown(
+              fakeIntent,
+              resultJson,
+              hasLocalModelLoaded: true,
+            ),
+          );
+        }
+        final metricsNote = needleRes.decodeTps != null
+            ? ' · ${needleRes.decodeTps!.toStringAsFixed(0)} tok/s'
+            : '';
+        yield ChatMessage(
+          id: responseId,
+          role: 'assistant',
+          content: outputs.toString().trim(),
+          reasoning: needleRes.reasoning,
+          toolQueue: tasks,
+          isStreaming: false,
+          engineLabel: 'Tier 1 · Cactus Needle 3$metricsNote',
+        );
+        return;
+      }
+    }
+
+    // Tier 2 (Optional llamadart GGUF): freeform offline conversational reasoning.
     if (_localLlmService.isReady) {
       final localLabel = 'On-Device · ${_localLlmService.activePreset.displayName}';
       final systemPrompt = _buildCompactLocalSystemPrompt(role);
@@ -350,59 +452,14 @@ class AiRepositoryImpl implements AiRepository {
       }
     }
 
-    // 2. Deterministic offline instruction parser + persistent SQLite tools
-    final intent = OfflineInstructionParser.parse(message, role: role);
-    if (intent != null) {
-      final taskId = 'offline_${DateTime.now().millisecondsSinceEpoch}';
-      final runningTask = ToolTask(
-        id: taskId,
-        name: intent.toolName,
-        label: intent.summaryLabel,
-        status: 'running',
-      );
-      yield ChatMessage(
-        id: responseId,
-        role: 'assistant',
-        content: 'Processing instruction offline...',
-        toolQueue: [runningTask],
-        isStreaming: true,
-        engineLabel: 'Offline Rule Engine · SQLite',
-      );
-
-      final resultJson = await _aiTools.executeTool(
-        intent.toolName,
-        intent.args,
-        preferOffline: true,
-      );
-      final doneTask = runningTask.copyWith(
-        status: resultJson.contains('"error":') ? 'error' : 'done',
-        result: resultJson,
-      );
-      final formatted = OfflineInstructionParser.formatToolResultMarkdown(
-        intent,
-        resultJson,
-        hasLocalModelLoaded: _localLlmService.isReady,
-      );
-
-      yield ChatMessage(
-        id: responseId,
-        role: 'assistant',
-        content: formatted,
-        toolQueue: [doneTask],
-        isStreaming: false,
-        engineLabel: 'Offline Rule Engine · SQLite',
-      );
-      return;
-    }
-
-    // 3. No internet + no GGUF model downloaded + non-tool query
+    // 3. No internet + no Cactus Needle 3 / GGUF model loaded + non-tool query
     yield ChatMessage(
       id: responseId,
       role: 'assistant',
       content: '''
 📡 **Offline Edge Mode Active**
 
-No internet connection (or Vercel AI Gateway key) is active, and no on-device `.gguf` model is loaded yet.
+No internet connection (or Vercel AI Gateway key) is active, and no offline weights (`needle3.cact` or `.gguf`) matched this open-ended query.
 
 ### What works right now offline (SQLite):
 - **🌾 KrishiBot:** Ask about *wheat yellow rust*, *rice irrigation*, *cotton pests*, or *mustard aphids*
@@ -410,7 +467,7 @@ No internet connection (or Vercel AI Gateway key) is active, and no on-device `.
 - **📦 SalesBuddy:** *"Sold 5 rice bags at 850"* or *"Check inventory"*
 - **🩺 MedGuide:** *"First aid for heat stroke / burn / cut"*
 
-👉 Open **AI Settings** (tune icon in the header) to download a compact **100–380 MB GGUF Small LM** (`SmolLM2` / `Qwen3`) for full offline conversational reasoning.
+👉 Copy `needle3.cact` (35 MB) / `whistle.cact` (17 MB) / `mirage.cact` (22 MB) into `/sdcard/cactus/`, or open **AI Settings** to download an optional GGUF model.
 ''',
       isStreaming: false,
       engineLabel: 'Offline Edge Guide',

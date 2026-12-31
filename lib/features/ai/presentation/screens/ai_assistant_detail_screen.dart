@@ -38,12 +38,42 @@ class _AiAssistantDetailScreenState extends State<AiAssistantDetailScreen> with 
   final SupabaseClient _client = Supabase.instance.client;
 
   bool _isDbLoading = false;
+  bool _scrollScheduled = false;
+  late final MarkdownStyleSheet _markdownStyleSheet;
   List<Map<String, dynamic>> _localbookData = [];
   List<Map<String, dynamic>> _salesbuddyData = [];
 
   @override
   void initState() {
     super.initState();
+    _markdownStyleSheet = MarkdownStyleSheet(
+      p: const TextStyle(
+        color: Colors.white,
+        fontFamily: 'Inter',
+        fontSize: 13.5,
+        height: 1.45,
+      ),
+      strong: TextStyle(
+        color: widget.botColor,
+        fontWeight: FontWeight.bold,
+        fontFamily: 'Inter',
+      ),
+      tableBody: const TextStyle(
+        color: Colors.white70,
+        fontFamily: 'Inter',
+        fontSize: 12,
+      ),
+      tableHead: TextStyle(
+        color: widget.botColor,
+        fontFamily: 'Outfit',
+        fontWeight: FontWeight.bold,
+        fontSize: 12.5,
+      ),
+      tableBorder: TableBorder.all(
+        color: Colors.white.withValues(alpha: 0.08),
+        width: 1,
+      ),
+    );
     _tabController = TabController(length: 2, vsync: this, initialIndex: widget.initialTabIndex);
     _tabController.addListener(() {
       if (_tabController.index == 1) {
@@ -464,15 +494,13 @@ class _AiAssistantDetailScreenState extends State<AiAssistantDetailScreen> with 
   }
 
   void _scrollToBottom() {
-    if (_scrollController.hasClients) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _scrollController.animateTo(
-          _scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOut,
-        );
-      });
-    }
+    if (_scrollScheduled || !_scrollController.hasClients) return;
+    _scrollScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scrollScheduled = false;
+      if (!_scrollController.hasClients) return;
+      _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+    });
   }
 
   @override
@@ -818,35 +846,10 @@ class _AiAssistantDetailScreenState extends State<AiAssistantDetailScreen> with 
               ),
             ],
 
-            MarkdownBody(
-              data: msg.content,
-              styleSheet: MarkdownStyleSheet(
-                p: const TextStyle(
-                  color: Colors.white,
-                  fontFamily: 'Inter',
-                  fontSize: 13.5,
-                  height: 1.45,
-                ),
-                strong: TextStyle(
-                  color: widget.botColor,
-                  fontWeight: FontWeight.bold,
-                  fontFamily: 'Inter',
-                ),
-                tableBody: const TextStyle(
-                  color: Colors.white70,
-                  fontFamily: 'Inter',
-                  fontSize: 12,
-                ),
-                tableHead: TextStyle(
-                  color: widget.botColor,
-                  fontFamily: 'Outfit',
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12.5,
-                ),
-                tableBorder: TableBorder.all(
-                  color: Colors.white.withValues(alpha: 0.08),
-                  width: 1,
-                ),
+            RepaintBoundary(
+              child: MarkdownBody(
+                data: msg.content,
+                styleSheet: _markdownStyleSheet,
               ),
             ),
           ],

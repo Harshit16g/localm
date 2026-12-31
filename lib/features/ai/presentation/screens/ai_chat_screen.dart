@@ -21,7 +21,9 @@ class _AiChatScreenState extends State<AiChatScreen> with TickerProviderStateMix
   
   late AnimationController _micGlowController;
   late Animation<double> _micGlowAnimation;
-  
+  late final MarkdownStyleSheet _markdownStyleSheet;
+  bool _scrollScheduled = false;
+
   bool _isListening = false;
   String _activeRole = 'partner'; // 'partner' | 'employee' | 'customer'
 
@@ -63,20 +65,47 @@ class _AiChatScreenState extends State<AiChatScreen> with TickerProviderStateMix
   void initState() {
     super.initState();
     
-    // Voice glowing pulsing animation
+    // Keep idle animation stopped so we don't burn 60fps CPU/GPU when not listening.
     _micGlowController = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 1500),
+      duration: const Duration(milliseconds: 1000),
     );
-    _micGlowAnimation = Tween<double>(begin: 1.0, end: 1.6).animate(
+    _micGlowAnimation = Tween<double>(begin: 1.0, end: 1.35).animate(
       CurvedAnimation(
         parent: _micGlowController,
         curve: Curves.easeInOut,
       ),
     );
-    
-    _micGlowController.duration = const Duration(milliseconds: 1000);
-    _micGlowController.repeat(reverse: true);
+
+    _markdownStyleSheet = MarkdownStyleSheet(
+      p: const TextStyle(
+        fontFamily: 'Inter',
+        fontSize: 14.5,
+        color: Colors.white70,
+        height: 1.5,
+      ),
+      strong: const TextStyle(
+        fontWeight: FontWeight.bold,
+        color: Colors.white,
+      ),
+      tableBody: const TextStyle(
+        fontFamily: 'Inter',
+        fontSize: 13,
+        color: Colors.white60,
+      ),
+      tableHead: TextStyle(
+        fontFamily: 'Outfit',
+        fontSize: 13.5,
+        fontWeight: FontWeight.bold,
+        color: Colors.amber[800],
+      ),
+      tableBorder: TableBorder.all(
+        color: Colors.white.withValues(alpha: 0.08),
+        width: 1,
+      ),
+      tableCellsPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      listBullet: const TextStyle(color: Colors.amber, fontSize: 16),
+    );
   }
 
   @override
@@ -88,25 +117,27 @@ class _AiChatScreenState extends State<AiChatScreen> with TickerProviderStateMix
   }
 
   void _scrollToBottom() {
-    if (_scrollController.hasClients) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _scrollController.animateTo(
-          _scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOut,
-        );
-      });
-    }
+    if (_scrollScheduled || !_scrollController.hasClients) return;
+    _scrollScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scrollScheduled = false;
+      if (!_scrollController.hasClients) return;
+      _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+    });
   }
 
   void _simulateVoiceInput() {
     setState(() {
       _isListening = true;
     });
+    _micGlowController.repeat(reverse: true);
 
-    // Simulate speech-to-text typing delays
+    // Simulate speech-to-text typing delays when Whistle offline ASR weights aren't loaded yet.
     Future.delayed(const Duration(milliseconds: 1500), () {
       if (!mounted) return;
+      _micGlowController
+        ..stop()
+        ..reset();
       setState(() {
         _isListening = false;
         // Insert a beautiful contextual voice command
@@ -674,38 +705,12 @@ class _AiChatScreenState extends State<AiChatScreen> with TickerProviderStateMix
               const SizedBox(height: 12),
             ],
 
-            // Content markdown rendering
+            // Content markdown rendering (isolated with RepaintBoundary + cached stylesheet)
             if (message.content.isNotEmpty)
-              MarkdownBody(
-                data: message.content,
-                styleSheet: MarkdownStyleSheet(
-                  p: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 14.5,
-                    color: Colors.white70,
-                    height: 1.5,
-                  ),
-                  strong: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                  tableBody: const TextStyle(
-                    fontFamily: 'Inter',
-                    fontSize: 13,
-                    color: Colors.white60,
-                  ),
-                  tableHead: TextStyle(
-                    fontFamily: 'Outfit',
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.amber[800],
-                  ),
-                  tableBorder: TableBorder.all(
-                    color: Colors.white.withOpacity(0.08),
-                    width: 1,
-                  ),
-                  tableCellsPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  listBullet: const TextStyle(color: Colors.amber, fontSize: 16),
+              RepaintBoundary(
+                child: MarkdownBody(
+                  data: message.content,
+                  styleSheet: _markdownStyleSheet,
                 ),
               )
             else if (message.isStreaming)

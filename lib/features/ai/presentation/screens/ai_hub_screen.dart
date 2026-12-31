@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:provider/provider.dart';
 import '../../../../core/config/ai_gateway_config.dart';
 import '../../../../core/services/connectivity_service.dart';
 import '../../../../core/services/local_llm_service.dart';
@@ -119,8 +119,8 @@ class AiHubScreen extends StatelessWidget {
                     const SizedBox(height: 4),
                     Builder(
                       builder: (ctx) {
-                        final connectivity = RepositoryProvider.of<ConnectivityService>(ctx);
-                        final localLlm = RepositoryProvider.of<LocalLlmService>(ctx);
+                        final connectivity = ctx.read<ConnectivityService>();
+                        final localLlm = ctx.read<LocalLlmService>();
                         return AnimatedBuilder(
                           animation: Listenable.merge([connectivity, localLlm]),
                           builder: (context, _) {

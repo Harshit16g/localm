@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'auth_gate.dart';
 import 'features/auth/data/repositories/auth_repository_impl.dart';
@@ -25,6 +27,7 @@ import 'core/theme/data/theme_repository.dart';
 import 'core/theme/bloc/theme_bloc.dart';
 import 'core/theme/bloc/theme_state.dart';
 import 'core/sync/sync_service.dart';
+import 'core/services/cactus_service.dart';
 import 'core/services/connectivity_service.dart';
 import 'core/services/local_llm_service.dart';
 import 'core/services/vercel_gateway_client.dart';
@@ -37,21 +40,24 @@ Future<void> main() async {
     anonKey: dotenv.env['SUPABASE_ANON_KEY']!,
   );
 
+  // Render first frame immediately; warm lightweight services asynchronously post-boot.
   final connectivityService = ConnectivityService();
-  await connectivityService.initialize();
-
   final localLlmService = LocalLlmService();
-  await localLlmService.initializePreferences();
-
+  final cactusService = CactusService();
   final gatewayClient = VercelGatewayClient();
 
   runApp(
     MyApp(
       connectivityService: connectivityService,
       localLlmService: localLlmService,
+      cactusService: cactusService,
       gatewayClient: gatewayClient,
     ),
   );
+
+  unawaited(connectivityService.initialize());
+  unawaited(localLlmService.initializePreferences());
+  unawaited(cactusService.refreshStatus());
 }
 
 final supabase = Supabase.instance.client;
@@ -59,12 +65,14 @@ final supabase = Supabase.instance.client;
 class MyApp extends StatelessWidget {
   final ConnectivityService? connectivityService;
   final LocalLlmService? localLlmService;
+  final CactusService? cactusService;
   final VercelGatewayClient? gatewayClient;
 
   const MyApp({
     super.key,
     this.connectivityService,
     this.localLlmService,
+    this.cactusService,
     this.gatewayClient,
   });
 
@@ -72,12 +80,14 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final activeConnectivity = connectivityService ?? ConnectivityService();
     final activeLocalLlm = localLlmService ?? LocalLlmService();
+    final activeCactus = cactusService ?? CactusService();
     final activeGateway = gatewayClient ?? VercelGatewayClient();
 
-    return MultiRepositoryProvider(
+    return MultiProvider(
       providers: [
-        RepositoryProvider<ConnectivityService>.value(value: activeConnectivity),
-        RepositoryProvider<LocalLlmService>.value(value: activeLocalLlm),
+        ChangeNotifierProvider<ConnectivityService>.value(value: activeConnectivity),
+        ChangeNotifierProvider<LocalLlmService>.value(value: activeLocalLlm),
+        ChangeNotifierProvider<CactusService>.value(value: activeCactus),
         RepositoryProvider<VercelGatewayClient>.value(value: activeGateway),
         RepositoryProvider<SyncService>(
           create: (context) => SyncService(supabase)..checkAndSync(),
@@ -93,6 +103,7 @@ class MyApp extends StatelessWidget {
             aiTools: AiTools(client: supabase),
             gatewayClient: activeGateway,
             localLlmService: activeLocalLlm,
+            cactusService: activeCactus,
             connectivityService: activeConnectivity,
           ),
         ),

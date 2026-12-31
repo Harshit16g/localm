@@ -28,6 +28,11 @@ class LocalDatabase {
       final db = await openDatabase(
         fullPath,
         version: _dbVersion,
+        onConfigure: (db) async {
+          // WAL mode dramatically improves concurrent read/write latency on flash storage.
+          await db.rawQuery('PRAGMA journal_mode = WAL');
+          await db.execute('PRAGMA synchronous = NORMAL');
+        },
         onCreate: _onCreate,
       );
       _db = db;
@@ -105,6 +110,13 @@ class LocalDatabase {
         sync_status TEXT NOT NULL DEFAULT 'pending'
       )
     ''');
+
+    // Targeted indexes eliminate full table scans on offline lookups and sync polling.
+    await db.execute('CREATE INDEX idx_tx_sync_status ON localbook_transactions(sync_status)');
+    await db.execute('CREATE INDEX idx_inv_sync_status ON salesbuddy_inventory(sync_status)');
+    await db.execute('CREATE INDEX idx_sales_sync_status ON salesbuddy_sales(sync_status)');
+    await db.execute('CREATE INDEX idx_krishi_crop_topic ON krishibot_advice(crop_name, topic)');
+    await db.execute('CREATE INDEX idx_tutor_subject_topic ON tutorbot_qa(subject, topic)');
 
     await _seedInitialData(db);
   }

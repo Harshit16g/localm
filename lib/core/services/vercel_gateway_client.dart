@@ -43,11 +43,30 @@ class GatewayRemoteModel {
 class VercelGatewayClient {
   static const String _selectedModelPrefKey = 'locallm_gateway_model';
 
-  final http.Client Function() _clientFactory;
+  final http.Client Function()? _clientFactory;
+  http.Client? _persistentClient;
   String? _cachedModelId;
 
   VercelGatewayClient({http.Client Function()? clientFactory})
-      : _clientFactory = clientFactory ?? http.Client.new;
+      : _clientFactory = clientFactory;
+
+  http.Client _acquireClient() {
+    if (_clientFactory != null) return _clientFactory!();
+    return _persistentClient ??= http.Client();
+  }
+
+  void _releaseClient(http.Client client) {
+    // Only close per-call injected clients (e.g., unit test mocks);
+    // reuse the persistent keep-alive client to avoid repeated TLS handshakes.
+    if (_clientFactory != null) {
+      client.close();
+    }
+  }
+
+  void dispose() {
+    _persistentClient?.close();
+    _persistentClient = null;
+  }
 
   String get baseUrl => AiGatewayConfig.envBaseUrl;
   String get apiKey => AiGatewayConfig.envApiKey;
@@ -86,7 +105,7 @@ class VercelGatewayClient {
 
   /// Fetches live language models from Vercel AI Gateway (`GET /v1/models`, no auth required).
   Future<List<GatewayRemoteModel>> fetchAvailableLanguageModels({int limit = 40}) async {
-    final client = _clientFactory();
+    final client = _acquireClient();
     try {
       final response = await client
           .get(Uri.parse('$baseUrl/models'))
@@ -122,7 +141,7 @@ class VercelGatewayClient {
       });
       return models.take(limit).toList();
     } finally {
-      client.close();
+      _releaseClient(client);
     }
   }
 
@@ -138,7 +157,7 @@ class VercelGatewayClient {
     }
 
     final model = modelOverride ?? await getActiveModel();
-    final client = _clientFactory();
+    final client = _acquireClient();
     final request = http.Request('POST', Uri.parse('$baseUrl/chat/completions'));
     request.headers.addAll({
       'Authorization': 'Bearer $apiKey',
@@ -199,7 +218,7 @@ class VercelGatewayClient {
         }
       }
     } finally {
-      client.close();
+      _releaseClient(client);
     }
   }
 
@@ -215,7 +234,7 @@ class VercelGatewayClient {
     }
 
     final model = modelOverride ?? await getActiveModel();
-    final client = _clientFactory();
+    final client = _acquireClient();
     try {
       final bodyMap = <String, dynamic>{
         'model': model,
@@ -248,7 +267,7 @@ class VercelGatewayClient {
       final message = choices[0]['message'] as Map?;
       return (message?['content'] as String?)?.trim() ?? '';
     } finally {
-      client.close();
+      _releaseClient(client);
     }
   }
 }

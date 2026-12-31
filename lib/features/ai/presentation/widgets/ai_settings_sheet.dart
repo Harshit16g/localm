@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:provider/provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../../../core/config/ai_gateway_config.dart';
 import '../../../../core/local_db/local_database.dart';
+import '../../../../core/services/cactus_service.dart';
 import '../../../../core/services/connectivity_service.dart';
 import '../../../../core/services/local_llm_service.dart';
 import '../../../../core/services/vercel_gateway_client.dart';
@@ -52,7 +53,7 @@ class _AiSettingsSheetState extends State<AiSettingsSheet> {
   }
 
   Future<void> _loadInitialState() async {
-    final gateway = RepositoryProvider.of<VercelGatewayClient>(context);
+    final gateway = context.read<VercelGatewayClient>();
     final active = await gateway.getActiveModel();
     int pending = 0;
     try {
@@ -68,7 +69,7 @@ class _AiSettingsSheetState extends State<AiSettingsSheet> {
   Future<void> _fetchLiveGatewayModels() async {
     setState(() => _loadingLiveModels = true);
     try {
-      final gateway = RepositoryProvider.of<VercelGatewayClient>(context);
+      final gateway = context.read<VercelGatewayClient>();
       final models = await gateway.fetchAvailableLanguageModels(limit: 25);
       if (!mounted) return;
       setState(() => _liveModels = models);
@@ -118,12 +119,13 @@ class _AiSettingsSheetState extends State<AiSettingsSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final connectivity = RepositoryProvider.of<ConnectivityService>(context);
-    final localLlm = RepositoryProvider.of<LocalLlmService>(context);
-    final gateway = RepositoryProvider.of<VercelGatewayClient>(context);
+    final connectivity = context.read<ConnectivityService>();
+    final localLlm = context.read<LocalLlmService>();
+    final cactus = context.read<CactusService>();
+    final gateway = context.read<VercelGatewayClient>();
 
     return AnimatedBuilder(
-      animation: Listenable.merge([connectivity, localLlm]),
+      animation: Listenable.merge([connectivity, localLlm, cactus]),
       builder: (context, _) {
         return DraggableScrollableSheet(
           expand: false,
@@ -316,7 +318,57 @@ class _AiSettingsSheetState extends State<AiSettingsSheet> {
 
                 const SizedBox(height: 22),
 
-                // 4. On-Device GGUF Small LM (llamadart)
+                // 4. Cactus Ultra-Light Edge Suite (Needle 3, Whistle, Mirage)
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    _sectionTitle('Cactus Edge Suite (74 MB Total)'),
+                    _statusBadge(
+                      cactus.loadedModels.isEmpty ? 'IDLE (0 MB)' : 'ACTIVE',
+                      cactus.loadedModels.isEmpty ? Colors.white38 : Colors.greenAccent,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.03),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Needle 3 (Tool Calls): ${cactus.hasNeedleWeight ? "Ready" : "Not found"}  ·  '
+                        'Whistle (ASR): ${cactus.hasWhistleWeight ? "Ready" : "Not found"}  ·  '
+                        'Mirage (OCR/VLM): ${cactus.hasMirageWeight ? "Ready" : "Not found"}',
+                        style: const TextStyle(color: Colors.white70, fontSize: 11.5),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Auto-unloads after 75s idle and on low memory. Place .cact weights in /sdcard/cactus/.',
+                        style: TextStyle(color: Colors.white38, fontSize: 11),
+                      ),
+                      if (cactus.loadedModels.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton.icon(
+                            onPressed: () => cactus.unload(),
+                            icon: const Icon(Icons.cleaning_services_outlined, size: 15, color: Colors.orangeAccent),
+                            label: const Text('Release RAM', style: TextStyle(color: Colors.orangeAccent, fontSize: 12)),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 22),
+
+                // 5. On-Device GGUF Small LM (llamadart)
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
